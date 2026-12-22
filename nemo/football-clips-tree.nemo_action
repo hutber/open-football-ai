@@ -1,0 +1,11 @@
+[Nemo Action]
+Name=Football clips — Run here and all children
+Comment=Scan this folder and every video subfolder, then offer to collect the new clips
+Exec=<nemo-football-goals tree %F>
+Selection=any
+Extensions=dir;
+Icon-Name=video-x-generic
+Dependencies=ffmpeg;ffprobe;
+Conditions=exec <nemo-football-goals check tree %F>;
+UriScheme=file
+Terminal=false

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en" data-id="football-review">
+<head data-id="head">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goal review</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f6faf9;--soft:#aab8b9;--muted:#88989a;--line:#2b373a;--accent:#adf793;--panel:#172023}
+body{margin:0;background:#0c1316;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1480px;padding:0 3.5vw 32px;margin:auto}
+header,nav,.tools,.strip,.row,.player-info,.decision{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid var(--line);padding:18px 0}
+.brand{display:flex;gap:12px;align-items:center;font-size:14px;font-weight:750;letter-spacing:1.3px;text-transform:uppercase}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3vw,40px);letter-spacing:-.04em;line-height:1.15;margin:25px 0 7px}
+p,small{color:var(--soft)}
+a,button,select{font:600 14px/1.3 system-ui,sans-serif;color:inherit;cursor:pointer;background:#1f2a2e;border:1px solid #344246;border-radius:7px;padding:9px 13px;text-decoration:none}
+button:hover,a:hover{background:#2e3e42}
+button:disabled{cursor:default;opacity:.55}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.primary,.primary:hover,button[aria-pressed=true]{color:#122219;background:var(--accent);border-color:var(--accent)}
+[hidden]{display:none!important}
+.layout{margin-top:22px;display:grid;grid-template-columns:minmax(0,1fr) 355px;gap:23px}
+video{width:100%;aspect-ratio:16/9;border-radius:5px;display:block;background:#030709;max-height:62vh}
+.strip,.player-info,.decision{justify-content:space-between}
+.strip{padding:11px 0 14px}
+.strip button,.strip a,.strip select{font-size:13px;padding:8px 10px}
+.player-info{border-top:1px solid var(--line);padding-top:14px}
+#moment{font:600 25px/1.4 ui-monospace,monospace}
+#source{font:14px ui-monospace,monospace;overflow-wrap:anywhere;color:var(--soft)}
+#note{margin:8px 0 19px;max-width:72ch;font-size:16px;color:var(--ink)}
+aside{padding:15px;background:var(--panel);border-radius:5px;border:1px solid var(--line);align-self:start}
+h2{font-size:17px;letter-spacing:-.01em}
+aside .row{justify-content:space-between}
+#filter{width:100%;margin:14px 0}
+#queue{max-height:64vh;overflow-y:auto;scrollbar-width:thin}
+#queue button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px;width:100%;text-align:left;padding:12px 10px;background:none;border:1px solid transparent;border-top:1px solid var(--line);border-radius:0}
+#queue button:hover{background:#213034}
+#queue button[aria-current=true]{background:#23362e;border:1px solid #689977;border-radius:6px}
+time{font:600 15px ui-monospace,monospace}
+#queue small{grid-column:1/-1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px;font-weight:400}
+.tag{color:#c3cdd0;font-size:12px;font-weight:700}
+.Goal{color:var(--accent)}.Possible{color:#ffd288}.Dismissed{color:var(--muted)}
+.footer{font-size:13px;color:var(--muted);padding-top:15px}
+#angles:empty{display:none}
+@media(max-width:600px){.strip>.tools:first-child{display:contents}.strip{justify-content:flex-start;gap:7px}.strip button,.strip a,.strip select{font-size:12px;padding:8px}}
+@media(max-width:910px){.layout{grid-template-columns:1fr;gap:16px}#queue{max-height:47vh}main{padding:0 16px 25px}header{padding:13px 0}.brand{font-size:12px}h1{margin-top:20px}nav a,nav button{font-size:13px;padding:8px}}
+</style>
+</head>
+<body data-id="page">
+<main data-id="review">
+  <header data-id="header">
+    <div data-id="brand" class="brand">
+      <svg data-id="pitch" width="34" height="25" viewBox="0 0 34 25" fill="none" stroke="#adf793" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="32" height="23" rx="2"/><path d="M17 1v23M1 7h6v11H1m32-11h-6v11h6"/><circle cx="17" cy="12.5" r="4.5"/></svg>
+      Goal review
+    </div>
+    <nav data-id="actions"><button id="export">Export decisions</button><a class="primary" id="reel" hidden>Watch highlights ↗</a></nav>
+  </header>
+  <h1 id="title"></h1>
+  <p id="description"></p>
+  <div data-id="review-layout" class="layout">
+    <section data-id="player" id="panel">
+      <video id="video" controls playsinline preload="metadata" aria-label="Play selected moment"></video>
+      <div data-id="playback" class="strip">
+        <div data-id="play-tools" class="tools">
+          <button id="replay">Replay</button><button id="jump">Play from −2s</button>
+          <button id="set-time">Set time here</button>
+          <select id="speed" data-id="speeds" aria-label="Playback speed"><option value="1">1×</option><option value=".5">0.5×</option><option value=".25">0.25×</option></select>
+        </div>
+        <div class="tools" data-id="views" id="angles"></div>
+        <a id="original" target="_blank" rel="noopener">Open original ↗</a>
+      </div>
+      <div class="player-info" data-id="moment-info"><h2 id="moment"></h2><span data-id="source-time" id="source"></span></div>
+      <p id="note"></p>
+      <div class="decision" data-id="review-actions">
+        <div class="tools" data-id="statuses" id="statuses">
+          <button>Goal</button><button>Possible</button><button>Dismissed</button>
+        </div>
+        <div class="tools" data-id="previous-next"><button id="prev">← Prev</button><button id="next">Next →</button></div>
+      </div>
+      <p class="footer" id="foot">Use ← and → to switch plays. Export your decisions before closing this page. The video files stay unchanged.</p>
+    </section>
+    <aside data-id="queue">
+      <div class="row" data-id="queue-header"><h2>Review queue</h2><small id="count"></small></div>
+      <select id="filter" aria-label="Filter review queue" data-id="filter"></select>
+      <div id="queue" data-id="clips"></div>
+    </aside>
+  </div>
+  <p hidden id="empty">No moments matched. Try a lower minimum score or a different camera mode.</p>
+</main>
+<script>
+const report=__REPORT__
+const $=id=>document.getElementById(id)
+const video=$('video'), events=report.events
+document.title=$('title').textContent=report.title
+$('description').textContent=report.description
+if(report.reel){$('reel').href=report.reel;$('reel').hidden=false}
+function stamp(seconds){
+  const n=Math.round(Math.abs(seconds)*1000),pad=x=>String(Math.floor(x)).padStart(2,'0')
+  const fraction=String(n%1000).padStart(3,'0').replace(/0+$/,'')||'0'
+  return (seconds<0?'−':'')+pad(n/3600000)+':'+pad(n/60000%60)+':'+pad(n/1000%60)+'.'+fraction
+}
+function updateTime(){
+  const t=selected.revised??selected.seconds
+  const s=report.sources.find(p=>p.timeline===selected.timeline&&p.angle===view.angle&&p.start<=t&&t<p.start+p.duration)
+  $('moment').textContent=stamp(t)
+  $('source').textContent=s?s.file+'  ·  '+stamp(t-s.start):'Outside this camera’s recording'
+  $('original').hidden=!s
+  if(s)$('original').href=s.url+'#t='+Math.max(0,t-s.start-s.before).toFixed(3)
+}
+const filters={'Active':'Goals & close calls','Goal':'Goals','Possible':'Possible','Unreviewed':'Unreviewed','Dismissed':'Dismissed','All':'All moments'}
+let selected,view,visible=[],dirty=false
+let filter=events.some(e=>e.status==='Unreviewed')?'All':events.some(e=>e.status==='Goal')?'Active':'All'
+function matches(e,f){return f==='All'||e.status===f||(f==='Active'&&['Goal','Possible'].includes(e.status))}
+function button(label,action){
+  const b=document.createElement('button')
+  b.textContent=label;b.onclick=action;return b
+}
+function queue(){
+  $('filter').replaceChildren()
+  for(const [key,label] of Object.entries(filters)){
+    const n=events.filter(e=>matches(e,key)).length
+    const opt=new Option(label+'  ·  '+n,key,false,key===filter)
+    opt.disabled=n===0;$('filter').add(opt)
+  }
+  visible=events.filter(e=>matches(e,filter))
+  $('count').textContent=visible.length+' of '+events.length
+  $('queue').replaceChildren()
+  visible.forEach(e=>{
+    const b=button('',()=>choose(e,true))
+    b.dataset.id='review-play'
+    const t=document.createElement('time'),tag=document.createElement('span'),desc=document.createElement('small')
+    t.textContent=(report.timelines>1?'T'+e.timeline+'  ':'')+stamp(e.revised??e.seconds)
+    tag.className='tag '+e.status;tag.textContent=e.status
+    desc.textContent=e.note||e.reason
+    b.append(t,tag,desc);$('queue').append(b)
+  })
+}
+function mark(){
+  const n=visible.indexOf(selected)
+  $('prev').disabled=n<=0;$('next').disabled=n<0||n>=visible.length-1
+  Array.from($('queue').children).forEach((b,i)=>{
+    b.setAttribute('aria-current',i===n)
+    if(i===n){
+      const q=$('queue'),r=b.getBoundingClientRect(),s=q.getBoundingClientRect()
+      if(r.top<s.top)q.scrollTop-=s.top-r.top
+      if(r.bottom>s.bottom)q.scrollTop+=r.bottom-s.bottom
+    }
+  })
+  Array.from($('statuses').children).forEach(b=>b.setAttribute('aria-pressed',b.textContent===selected.status))
+}
+function playAt(s){video.currentTime=Math.max(0,s);video.play().catch(()=>{})}
+function choose(e,autoplay=false,v=e.views[0],delta=null){
+  selected=e;view=v;mark()
+  updateTime()
+  $('note').textContent=e.note||'Scan cues · '+e.reason
+  $('angles').replaceChildren()
+  if(e.views.length>1)e.views.forEach(a=>{
+    const b=button('Cam '+a.angle,()=>choose(e,!video.paused,a,video.currentTime-view.mark))
+    b.setAttribute('aria-pressed',a===v);$('angles').append(b)
+  })
+  $('set-time').disabled=true
+  video.onloadedmetadata=()=>{
+    $('set-time').disabled=false
+    video.playbackRate=Number($('speed').value)
+    video.currentTime=delta===null?v.start:Math.max(v.start,v.mark+delta)
+  }
+  video.src=v.src
+  if(autoplay)video.play().catch(()=>{})
+}
+function step(i){const e=visible[visible.indexOf(selected)+i];if(e)choose(e,true)}
+$('filter').onchange=()=>{filter=$('filter').value;queue();choose(visible[0])}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
+$('speed').onchange=()=>video.playbackRate=Number($('speed').value)
+$('jump').onclick=()=>playAt(view.mark+(selected.revised??selected.seconds)-selected.seconds-2)
+$('set-time').onclick=()=>{
+  video.pause()
+  const t=selected.seconds+video.currentTime-view.mark
+  const p=report.sources.filter(p=>p.timeline===selected.timeline&&p.angle===view.angle)
+  const end=p.at(-1).start+p.at(-1).duration
+  selected.revised=Math.max(p[0].start,Math.min(end-.002,Math.round(t*1000)/1000))
+  dirty=true
+  updateTime();queue();mark()
+  $('foot').textContent='Time updated. Export decisions to save the new timestamp.'
+}
+$('replay').onclick=()=>playAt(view.start)
+for(const b of $('statuses').children)b.onclick=()=>{
+  selected.status=b.textContent;dirty=true
+  if(!matches(selected,filter))filter='All'
+  queue();mark()
+  $('foot').textContent='Decision changed. Export decisions to save. Rebuild the highlights reel to include any changes.'
+}
+$('export').onclick=()=>{
+  const quote=value=>'"'+String(value).replaceAll('"','""')+'"'
+  const rows=events.map(e=>[e.timeline,e.revised??e.seconds,e.status,e.note,e.time??''].map(quote).join(','))
+  const content=['timeline,seconds,status,note,detected',...rows].join('\r\n')+'\r\n'
+  const url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}))
+  const a=document.createElement('a')
+  a.href=url;a.download='decisions.csv';a.click();dirty=false
+  setTimeout(()=>URL.revokeObjectURL(url),10000)
+}
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}}
+if(events.length){
+  queue();choose(visible[0])
+  document.onkeydown=e=>{
+    if(e.target.matches('select,video,input,textarea')||e.altKey||e.metaKey||e.ctrlKey)return
+    if(e.key==='ArrowLeft')step(-1)
+    if(e.key==='ArrowRight')step(1)
+  }
+}else{
+  document.querySelector('.layout').hidden=true;$('empty').hidden=false;$('export').hidden=true
+}
+</script>
+</body>
+</html>

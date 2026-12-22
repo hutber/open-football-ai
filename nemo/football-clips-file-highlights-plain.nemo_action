@@ -1,0 +1,11 @@
+[Nemo Action]
+Name=Football highlights without score/time from this file
+Comment=Create highlights from this recording without a scoreboard, clock or score review
+Exec=<nemo-football-goals file-highlights-plain %F>
+Selection=single
+Extensions=.3gp;.avi;.flv;.lrv;.m2ts;.m4v;.mkv;.mov;.mp4;.mpeg;.mpg;.mts;.ogv;.ts;.vob;.webm;.wmv;
+Icon-Name=video-x-generic
+Dependencies=ffmpeg;ffprobe;
+Conditions=exec <nemo-football-goals check file %F>;
+UriScheme=file
+Terminal=false

@@ -1,0 +1,11 @@
+[Nemo Action]
+Name=Player highlights (Veo)
+Comment=Choose a player in a Veo match and review their touches on this computer
+Exec=<nemo-football-goals veo-player %F>
+Selection=single
+Extensions=.mp4;
+Icon-Name=video-x-generic
+Dependencies=ffmpeg;ffprobe;
+Conditions=exec <nemo-football-goals check file %F>;
+UriScheme=file
+Terminal=false

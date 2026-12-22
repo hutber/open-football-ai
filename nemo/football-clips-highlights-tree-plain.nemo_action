@@ -1,0 +1,11 @@
+[Nemo Action]
+Name=Football highlights without score/time in subfolders
+Comment=Create highlights for each match without a scoreboard, clock or score review
+Exec=<nemo-football-goals highlights-tree-plain %F>
+Selection=any
+Extensions=dir;
+Icon-Name=video-x-generic
+Dependencies=ffmpeg;ffprobe;
+Conditions=exec <nemo-football-goals check highlights-tree %F>;
+UriScheme=file
+Terminal=false

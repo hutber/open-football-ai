@@ -1,0 +1,11 @@
+[Nemo Action]
+Name=Football highlights with score/time in subfolders
+Comment=Review scores and show goal times for each match here and in subfolders
+Exec=<nemo-football-goals highlights-tree %F>
+Selection=any
+Extensions=dir;
+Icon-Name=video-x-generic
+Dependencies=ffmpeg;ffprobe;
+Conditions=exec <nemo-football-goals check highlights-tree %F>;
+UriScheme=file
+Terminal=false

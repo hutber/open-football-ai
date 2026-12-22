@@ -1,0 +1,11 @@
+[Nemo Action]
+Name=Football clips — Run here
+Comment=Scan videos in this folder for goals, action, reactions and face close-ups
+Exec=<nemo-football-goals here %F>
+Selection=any
+Extensions=dir;
+Icon-Name=video-x-generic
+Dependencies=ffmpeg;ffprobe;
+Conditions=exec <nemo-football-goals check here %F>;
+UriScheme=file
+Terminal=false

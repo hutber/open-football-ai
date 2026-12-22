@@ -1,0 +1,11 @@
+[Nemo Action]
+Name=Football clips — Group goals here and in subfolders…
+Comment=Group goals across cameras separately in this folder and every video subfolder
+Exec=<nemo-football-goals match-tree %F>
+Selection=any
+Extensions=dir;
+Icon-Name=video-x-generic
+Dependencies=ffmpeg;ffprobe;
+Conditions=exec <nemo-football-goals check tree %F>;
+UriScheme=file
+Terminal=false

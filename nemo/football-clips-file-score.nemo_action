@@ -1,0 +1,11 @@
+[Nemo Action]
+Name=Add score line
+Comment=Add the score and goal times to a copy of these highlights using the saved breakdown
+Exec=<nemo-football-goals file-score %F>
+Selection=single
+Extensions=.3gp;.avi;.flv;.lrv;.m2ts;.m4v;.mkv;.mov;.mp4;.mpeg;.mpg;.mts;.ogv;.ts;.vob;.webm;.wmv;
+Icon-Name=video-x-generic
+Dependencies=ffmpeg;ffprobe;
+Conditions=exec <nemo-football-goals check file %F>;
+UriScheme=file
+Terminal=false

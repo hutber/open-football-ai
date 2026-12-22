@@ -1,0 +1,11 @@
+[Nemo Action]
+Name=Football highlights without score/time
+Comment=Group goals or reuse existing groups and create highlights without a scoreboard, clock or score review
+Exec=<nemo-football-goals highlights-plain %F>
+Selection=any
+Extensions=dir;
+Icon-Name=video-x-generic
+Dependencies=ffmpeg;ffprobe;
+Conditions=exec <nemo-football-goals check highlights %F>;
+UriScheme=file
+Terminal=false
