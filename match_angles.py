@@ -25,11 +25,13 @@ import goal_finder as gf
 import goal_visibility
 import highlights
 import recordings
+import saved_moments
 import scoreline
 import synchronization as sync
 from collection import safe
 from collision import Cancelled, Conflicts, check_destination, output_dir
-from folders import clips_folder, match_root, video_folders
+from folders import HIGHLIGHT_EDITIONS, clips_folder, match_root, video_folders
+from saved_moments import save_json
 
 
 def unreviewed_recordings(saved):
@@ -47,34 +49,105 @@ class MatchFiles:
     def __init__(self, folder, args, root, ui):
         self.folder = folder
         self.existing = []
-        if args.highlights and not (
-            args.reference or args.kickoff or args.goal or args.possible or args.anchor
-        ):
-            directory = clips_folder(folder)
-            self.existing = highlights.read_groups(directory)
-            report = directory / "Goal markers.csv"
-            if self.existing and args.desktop and report.is_file():
-                with report.open(encoding="utf-8-sig", newline="") as stream:
-                    legacy = "Event" not in (csv.DictReader(stream).fieldnames or [])
-                if legacy:
-                    try:
-                        groups = gf.discover(folder, folder / "Goal Review", recursive=False)
-                    except ValueError:
-                        # Grouped clips still work when the original cameras are gone.
-                        pass
-                    else:
-                        state = batch.saved_review(groups).with_suffix(".match.json")
-                        if state.is_file() and unreviewed_recordings(json.loads(state.read_text())):
-                            self.existing = []
+        self.saved = {}
+        self.labels = []
+        self.singles = {}
+        self.reuse = False
+        self.ui = ui if args.desktop else None
+        automatic = not (args.reference or args.kickoff or args.goal or args.possible or args.anchor)
+        directory = clips_folder(folder)
+        if args.clips_only:
+            self.existing = highlights.read_groups(directory, goals_only=args.edition == "goals")
+            if not self.existing:
+                raise ValueError(
+                    "No saved goal clips found. Group the goals first or use the recordings."
+                )
+        elif args.highlights and automatic and not args.desktop:
+            self.existing = highlights.read_groups(directory, goals_only=args.edition == "goals")
+        if not self.existing:
+            try:
+                self.groups = gf.discover(folder, folder / "Goal Review", recursive=False)
+            except ValueError:
+                # A stand-alone set of exported angles can still be assembled.
+                if not (args.desktop and args.highlights and automatic):
+                    raise
+                self.existing = highlights.read_groups(directory, goals_only=args.edition == "goals")
+                if not self.existing:
+                    raise
+                if (directory / "Goal markers.csv").is_file():
+                    saved_moments.offer(ui, folder, self.group_statuses(), "grouped", can_scan=False)
+            else:
+                self.prepare(args, directory, automatic)
         if self.existing:
             paths = [view.path for _, views in self.existing for view in views]
         else:
-            self.groups = gf.discover(folder, folder / "Goal Review", recursive=False)
             paths = [path for group in self.groups for path in group]
-        self.ui = ui if args.desktop else None
         self.states = dict.fromkeys(paths, "waiting")
         if self.ui is not None:
             self.ui.send("scan_queue", root=str(root), paths=list(map(str, self.states)))
+
+    def group_statuses(self):
+        return ["Possible" if name.startswith("Play ") else "Goal" for name, _ in self.existing]
+
+    def prepare(self, args, directory, automatic):
+        self.state = batch.saved_review(self.groups).with_suffix(".match.json")
+        self.saved = saved_moments.load(self.state, {})
+        prompt = args.desktop and automatic
+        if prompt:
+            sources = [path for group in self.groups for path in group]
+            rows = saved_moments.report_rows(self.folder, sources)
+            report = saved_moments.match_review(self.folder, rows, sources) if rows else {}
+            if not self.saved:
+                self.saved = report
+            if args.highlights:
+                markers = directory / "Goal markers.csv"
+                if not markers.exists() and not self.saved:
+                    self.existing = highlights.read_groups(directory, goals_only=args.edition == "goals")
+                    if self.existing:
+                        return
+                elif (
+                    report
+                    and not unreviewed_recordings(self.saved)
+                    and not any(
+                        row.get("Status") in ("Marker only", "Failed")
+                        for row in rows
+                        if args.edition != "goals" or row.get("Event") != "Play"
+                    )
+                    and (
+                        not self.state.exists()
+                        or self.state.stat().st_mtime_ns <= markers.stat().st_mtime_ns
+                    )
+                ):
+                    self.existing = highlights.read_groups(
+                        directory, require_all=True, goals_only=args.edition == "goals"
+                    )
+
+        if not self.saved:
+            self.labels = batch.decisions(self.folder, self.groups)
+            self.singles = batch.single_reviews(self.groups)
+            if prompt and not self.labels and not self.singles:
+                self.labels = batch.scan_goals(self.groups)
+        if not prompt:
+            return
+        if self.existing:
+            statuses = self.group_statuses()
+        elif self.saved:
+            events = self.saved.get("events", self.saved.get("recordings", []))
+            statuses = [row[-1] for row in events]
+            if unreviewed_recordings(self.saved):
+                statuses = ["Possible"] * len(statuses)
+        else:
+            statuses = [row["status"] for row in self.labels if row["status"] in ("Goal", "Possible")]
+            if not statuses:
+                statuses = [s for events in self.singles.values() for _, s in events]
+        choice = saved_moments.offer(
+            self.ui, self.folder, statuses, "grouped" if self.existing else "clips"
+        )
+        self.reuse = choice in ("reuse", "review")
+        if choice == "scan":
+            self.saved, self.labels, self.singles = {}, [], {}
+        if choice != "reuse":
+            self.existing = []
 
     def status(self, path, state, detail="", *, percent=None):
         if self.ui is None or self.states[path] == "failed":
@@ -97,7 +170,7 @@ class Camera:
     label: str
     spans: list[sync.Span] = field(default_factory=list)
     copies: list[Path] = field(default_factory=list)
-    manual: bool = False
+    manual: str = ""
     position: str = "Other"
 
     @property
@@ -108,7 +181,7 @@ class Camera:
     def slow_motion(self):
         # Two manual clock readings also identify a retimed, renamed camera.
         return self.part.slow_motion or (
-            self.manual and any(s.end - s.start >= 1.5 * (s.last - s.first) for s in self.spans)
+            bool(self.manual) and any(s.end - s.start >= 1.5 * (s.last - s.first) for s in self.spans)
         )
 
     def locate(self, time):
@@ -177,12 +250,6 @@ def cache_dir():
     )
     cache.mkdir(parents=True, exist_ok=True)
     return cache
-
-
-def save_json(path, data):
-    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as f:
-        json.dump(data, f, indent=2, allow_nan=False)
-    Path(f.name).replace(path)
 
 
 def reference_data(audio, pictures):
@@ -341,17 +408,19 @@ def timings(angles, kickoffs):
     return rows
 
 
-def report(directory, name, header, rows, conflicts, source):
+def report(directory, name, header, rows, conflicts, source, reuse):
     path = directory / name
-    allowed, previous = conflicts.allow(source, path)
-    if not allowed:
-        return
     with tempfile.TemporaryDirectory(dir=directory, prefix=".markers-") as work:
         tmp = Path(work) / name
         with tmp.open("w", newline="", encoding="utf-8-sig") as f:
             writer = csv.writer(f)
             writer.writerow(header)
             writer.writerows(rows)
+        if reuse and not path.is_symlink() and path.is_file() and tmp.read_bytes() == path.read_bytes():
+            return
+        allowed, previous = conflicts.allow(source, path)
+        if not allowed:
+            return
         check_destination(path, previous)
         tmp.replace(path)
 
@@ -367,6 +436,8 @@ def export(
     write_clips=True,
     highlight_style=None,
     score_time=True,
+    edition="both",
+    reuse=False,
     video_status=batch.ignore_status,
 ):
     kickoffs = checked_times(kickoffs, angles[0].part.duration)
@@ -383,6 +454,8 @@ def export(
         write_clips,
         highlight_style,
         score_time=score_time,
+        edition=edition,
+        reuse=reuse,
         video_status=video_status,
     )
 
@@ -399,6 +472,8 @@ def export_plays(
     tracks=None,
     *,
     score_time=True,
+    edition="both",
+    reuse=False,
     video_status=batch.ignore_status,
 ):
     directory = output_dir(folder, clips_folder(folder).name)
@@ -423,7 +498,12 @@ def export_plays(
                     row[3] = "Independent"
                 row.append(group[0].source.name)
         timing_rows.extend(rows)
-    report(directory, "Camera timings.csv", header, timing_rows, conflicts, source)
+    manual = {c.source.name: c.manual for c in angles if c.manual}
+    if manual:
+        header.append("Manual sync")
+        for row in timing_rows:
+            row.append(manual.get(row[1], ""))
+    report(directory, "Camera timings.csv", header, timing_rows, conflicts, source, reuse)
     counts = Counter()
     numbers = Counter()
     markers = []
@@ -450,7 +530,8 @@ def export_plays(
             marker = ""
             if local is not None:
                 result = "Marker only"
-                if write_clips:
+                # Preserve all timestamps for a later general edit without cutting extra angles now.
+                if write_clips and (edition != "goals" or status == "Goal"):
                     video_status(c.source, "checking")
                     try:
                         cuts, offset = recordings.clip_window(c, span, local, tracks or {})
@@ -466,7 +547,12 @@ def export_plays(
                             target = output_dir(directory, kind, name) / (c.label + ".mp4")
                             video_status(c.source, "exporting")
                             ui.progress(f"{name} · {c.label}")
-                            result = "Exported" if gf.write_goal(cuts, target, conflicts) else "Skipped"
+                            if reuse and gf.matches_goal(cuts, target):
+                                result = "Reused"
+                            else:
+                                result = (
+                                    "Exported" if gf.write_goal(cuts, target, conflicts) else "Skipped"
+                                )
                             if result == "Skipped" and c.slow_motion:
                                 # A retained export from before the shorter cuts has a longer lead-in.
                                 if gf.probe(target)[0] > sum(gf.SLOW_GOAL) + 0.15:
@@ -492,7 +578,7 @@ def export_plays(
                     c.label,
                     c.source.name,
                     gf.clock(local, precise=True) if local is not None else "",
-                    result,
+                    "Exported" if result == "Reused" else result,
                     clip,
                     marker,
                     order,
@@ -520,7 +606,7 @@ def export_plays(
         "Camera position",
     ]
     if plays or (tracks is not None and (directory / "Goal markers.csv").exists()):
-        report(directory, "Goal markers.csv", header, markers, conflicts, source)
+        report(directory, "Goal markers.csv", header, markers, conflicts, source, reuse)
     if highlight_style and write_clips:
         if errors:
             errors.append("Highlights skipped because some angles failed to export")
@@ -540,6 +626,7 @@ def export_plays(
                     ui,
                     conflicts,
                     score_time=score_time,
+                    edition=edition,
                     video_status=clip_status,
                 )
             )
@@ -590,7 +677,7 @@ def manual_timings(angles, pairs):
         changes.append((camera, sync.Span(0, end, first, last)))
     for camera, span in changes:
         camera.spans = [span]
-        camera.manual = True
+        camera.manual = pairs[camera.source.name]
 
 
 def parse_list(value):
@@ -611,6 +698,7 @@ def run_match(files, args, ui, conflicts, batch_folder=None):
             ui,
             conflicts,
             score_time=args.score_time,
+            edition=args.edition,
             video_status=files.status,
         )
         return dict(
@@ -621,8 +709,7 @@ def run_match(files, args, ui, conflicts, batch_folder=None):
             moved=0,
             errors=[],
         )
-    state = batch.saved_review(files.groups).with_suffix(".match.json")
-    saved = json.loads(state.read_text()) if state.is_file() else {}
+    state, saved = files.state, files.saved
     preferred = args.reference or saved.get("reference")
     ui.progress("Checking recording lengths and duplicate video streams")
     angles = cameras(files.groups, folder / preferred if preferred else None, files.status)
@@ -656,19 +743,16 @@ def run_recordings(folder, args, ui, conflicts, batch_folder, state, saved, file
             events = [(name, t, "Possible") for name, t, _ in events]
         for camera in angles:
             files.status(camera.source, "done", "Using saved goal times")
-    elif saved.get("reference") and saved.get("unmapped"):
+    elif saved.get("reference"):
         events = [(saved["reference"], t, status) for t, status in saved["events"]]
-        events.extend(saved["unmapped"])
+        events.extend(saved.get("unmapped", []))
     else:
-        events = recordings.proposals(folder, groups, angles, ui.progress, files.status)
-        if saved.get("reference"):
-            events.extend(
-                (saved["reference"], t, status) for t, status in saved["events"] if status == "Goal"
-            )
+        events = recordings.proposals(
+            groups, angles, ui.progress, files.status, files.labels, files.singles
+        )
     if args.highlights and (legacy or not saved) and not any(s == "Goal" for _, _, s in events):
         main = angles[0]
-        reviewed = batch.saved_review([[main.source]]).with_suffix(".single.json")
-        if not reviewed.is_file() and not batch.decisions(folder, groups):
+        if main.source not in files.singles and not files.labels:
             events.extend(recordings.labelled_goals(folder, main, cache_dir(), ui.progress))
     sets = recordings.match_recordings(angles, cache_dir(), ui.progress, files.status)
     plays = recordings.grouped_events(groups, sets, events, group_events)
@@ -710,6 +794,8 @@ def run_recordings(folder, args, ui, conflicts, batch_folder, state, saved, file
                 write_clips = response["clips"]
                 if write_clips and not plays:
                     raise ValueError("Add a goal time or save just the timings.")
+                if write_clips and args.edition == "goals" and not any(s == "Goal" for _, _, s in plays):
+                    raise ValueError("Tick at least one goal to create goals-only highlights.")
                 break
             except ValueError as exc:
                 fields["error"] = str(exc)
@@ -731,6 +817,8 @@ def run_recordings(folder, args, ui, conflicts, batch_folder, state, saved, file
         args.style if args.highlights else None,
         recordings.chapter_tracks(groups, angles),
         score_time=args.score_time,
+        edition=args.edition,
+        reuse=files.reuse,
         video_status=files.status,
     )
 
@@ -772,7 +860,12 @@ def run_shared(folder, args, ui, conflicts, batch_folder, state, saved, files, a
             first_view=saved.get("first_view", ""),
         )
     ui.progress(f"Reference · {main.source.name}")
-    detected, proposals = align(angles, ui.progress, files.status)
+    if files.reuse and "events" in saved and len(angles) == 1 and "kickoffs" in saved:
+        main.spans = [sync.Span(0, main.part.duration, 0, main.part.duration)]
+        files.status(main.source, "done", "Using saved goal times")
+        detected, proposals = [], []
+    else:
+        detected, proposals = align(angles, ui.progress, files.status)
     starts = args.kickoff if args.kickoff is not None else saved.get("kickoffs", detected)
     kickoffs = checked_times(starts, main.part.duration)
     manual = saved.get("anchors", {}).copy()
@@ -802,7 +895,7 @@ def run_shared(folder, args, ui, conflicts, batch_folder, state, saved, files, a
                 events.extend(recordings.labelled_goals(folder, main, cache_dir(), ui.progress))
         hits, unmapped = on_shared_clock(angles, events, manual)
     else:
-        labels = batch.decisions(folder, groups)
+        labels = files.labels
         if labels:
             # Reviews can come from any angle, including a manually aligned one.
             mapped = deepcopy(angles)
@@ -811,13 +904,15 @@ def run_shared(folder, args, ui, conflicts, batch_folder, state, saved, files, a
         else:
             # Keep the chances found by the camera scans in the extended edit.
             # Explicit clock arguments can still request just the midfield scan.
-            reviewed = batch.saved_review([[main.source]]).with_suffix(".single.json")
+            reviewed = files.singles.get(main.source)
             events = []
             if not (args.reference or args.kickoff or args.anchor):
-                events = recordings.proposals(folder, groups, angles, ui.progress, files.status)
-            elif reviewed.is_file():
-                events = [(main.source.name, t, s) for t, s in json.loads(reviewed.read_text())]
-            if not reviewed.is_file():
+                events = recordings.proposals(
+                    groups, angles, ui.progress, files.status, files.labels, files.singles
+                )
+            elif reviewed is not None:
+                events = [(main.source.name, t, s) for t, s in reviewed]
+            if reviewed is None:
                 events.extend((main.source.name, t, "Possible") for t in proposals)
                 if args.highlights and not any(s == "Goal" for _, _, s in events):
                     events.extend(recordings.labelled_goals(folder, main, cache_dir(), ui.progress))
@@ -886,6 +981,8 @@ def run_shared(folder, args, ui, conflicts, batch_folder, state, saved, files, a
                         continue
                 if write_clips and not hits:
                     raise ValueError("Enter a goal or a possible goal, or save just the timings.")
+                if write_clips and args.edition == "goals" and not any(s == "Goal" for _, s in hits):
+                    raise ValueError("Add a goal time or tick a goal in Review moments.")
                 first_view = response.get("first_view", first_view)
                 manual_timings(angles, manual)
                 break
@@ -927,6 +1024,8 @@ def run_shared(folder, args, ui, conflicts, batch_folder, state, saved, files, a
         write_clips=write_clips,
         highlight_style=args.style if args.highlights else None,
         score_time=args.score_time,
+        edition=args.edition,
+        reuse=files.reuse,
         video_status=files.status,
     )
 
@@ -935,6 +1034,10 @@ def run(args, ui):
     root = args.folder.expanduser().resolve(strict=True)
     if not root.is_dir():
         raise ValueError("Choose a folder containing match recordings")
+    if args.edition != "both" and not args.highlights:
+        raise ValueError("Use --edition with --highlights.")
+    if args.clips_only and not args.highlights:
+        raise ValueError("Use --clips-only with --highlights.")
     if args.by_recording and (
         args.reference or args.kickoff or args.goal or args.possible or args.anchor
     ):
@@ -1053,6 +1156,14 @@ def parser():
         description="Group goals across cameras in one match folder. Use file times in seconds or HH:MM:SS.s."
     )
     p.add_argument("folder", type=Path, nargs="?", default=Path("."))
+    p.add_argument(
+        "--edition", choices=HIGHLIGHT_EDITIONS, default="both", help="Which highlights video to export"
+    )
+    p.add_argument(
+        "--clips-only",
+        action="store_true",
+        help="Build from existing goal clips without scanning cameras",
+    )
     p.add_argument(
         "--highlights",
         action="store_true",

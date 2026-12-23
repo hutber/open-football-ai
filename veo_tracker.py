@@ -64,10 +64,12 @@ def model():
     return net, grids, scales
 
 
-def detect(frame, point):
+def detect(frame, point, *, full_height=False, detail=None):
     """Keep the ball at native size. A whole-pitch resize loses small balls."""
     h, w = frame.shape[:2]
-    side = min(h, w, max(320, round(h * 640 / 1080)))
+    side = min(h, w) if full_height else min(h, w, max(320, round(h * 640 / 1080)))
+    if detail is not None:
+        side = min(side, max(300, int(3.6 * detail)))
     left, top = [int(np.clip(v - side // 2, 0, extent - side)) for v, extent in zip(point, (w, h))]
     crop = frame[top : top + side, left : left + side]
     rgb = cv2.cvtColor(cv2.resize(crop, (640, 640)), cv2.COLOR_BGR2RGB)
@@ -287,10 +289,10 @@ def sample(t, box, people, balls):
     return dict(t=t, box=[round(float(x), 1) for x in box[:4]], ball=near_ball(box, people, balls))
 
 
-def track(path, when, x, y, duration, progress=lambda *_: None, span=24):
+def track(path, when, x, y, duration, progress=lambda *_: None, span=24, detail=None):
     """Follow one continuous sighting. Never jump between disconnected players."""
     t0, start = still(path, when)
-    people, balls = detect(start, (x, y))
+    people, balls = detect(start, (x, y), detail=detail)
     seed = choose_player(people, (x, y))
     reference = kit(start, seed)
     seed_people = people
@@ -316,7 +318,7 @@ def track(path, when, x, y, duration, progress=lambda *_: None, span=24):
                     continue
                 gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
                 predicted = centre(box) + motion(prev, gray, box)
-                people, balls = detect(frame, predicted)
+                people, balls = detect(frame, predicted, detail=box[3] if detail is not None else None)
                 found = associate(frame, people, box, predicted, reference, missed > 0, level)
                 if found is None:
                     missed += 1

@@ -1,6 +1,7 @@
 """Lightweight path and media checks for Nemo. Keep this free of scientific imports."""
 
 import os
+import re
 from pathlib import Path
 
 VIDEO = frozenset(
@@ -25,6 +26,7 @@ VIDEO = frozenset(
     )
 )
 IGNORE = {"clips", "goal review", "previews", "cacheclip"}
+HIGHLIGHT_EDITIONS = ("both", "general", "goals")
 
 
 def highlight_filename(score_time, edition=""):
@@ -110,6 +112,26 @@ def clips_folder(folder):
     if not canonical.exists() and (folder / "clips").is_dir():
         return folder / "clips"
     return canonical
+
+
+def loose_goals(directory):
+    """Recognise numbered goal exports only, never candidates, merged reels or unrelated videos."""
+    if directory.is_symlink() or not directory.is_dir():
+        return []
+    stamp = r"(\d{1,3}-[0-5]\d-[0-5]\d(?:\.\d{1,3})?)"
+    pattern = re.compile(rf"(?:\d+ {stamp} - Goal|Goal \d+ - (?:Recording )?{stamp})", re.I)
+    for folder in (directory / "Goals", directory):
+        if folder.is_symlink() or not folder.is_dir():
+            continue
+        clips = []
+        for path in folder.iterdir():
+            match = pattern.fullmatch(path.stem)
+            if match and is_video_file(path):
+                time = match[1] or match[2]
+                clips.append((time, path))
+        if clips:
+            return sorted(clips, key=lambda item: (tuple(map(float, item[0].split("-"))), item[1].name))
+    return []
 
 
 if __name__ == "__main__":

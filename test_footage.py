@@ -193,6 +193,7 @@ class FootageTests(unittest.TestCase):
     def test_run_here_and_single_recording_skip_without_collection(self):
         path = self.video("match.mp4", self.screen)
         (self.root / "decisions.csv").write_text("timeline,seconds,status\n1,2,Goal\n")
+        self.ui.ask.side_effect = ["reuse"]
         with (
             patch.object(gf, "scan_part", return_value=[]),
             patch.object(gf, "write_goal", side_effect=AssertionError("Unexpected export")),
@@ -203,8 +204,8 @@ class FootageTests(unittest.TestCase):
             last = [c for c in self.ui.send.call_args_list if c.args[0] == "scan_status"][-1]
             self.assertEqual(last.kwargs["state"], "skipped")
             self.assertEqual(last.kwargs["detail"], footage.SKIPPED)
-            self.ui.ask.assert_not_called()
-            with patch.object(single_video, "review", return_value=[(2, "Goal")]):
+            self.assertEqual(self.ui.ask.call_args.args, ("reuse",))
+            with patch.object(single_video, "review", return_value=([(2, "Goal")], True)):
                 for make_highlights in (True, False):
                     result = single_video.run(path, make_highlights, self.ui)
                     self.assertEqual(result["counts"][footage.SKIPPED], 1)

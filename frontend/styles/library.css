@@ -1,0 +1,1511 @@
+:where(.library) .wrap {
+  max-width: 1320px;
+  width: min(92%, 1320px);
+}
+.library {
+  background: #101214;
+  min-height: 100vh;
+}
+:where(.library) .tag {
+  font-weight: 500;
+}
+:where(.library) h2 {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+}
+:where(.library) h2 small {
+  padding: 2px 7px;
+  margin: 0;
+  line-height: 1.4;
+  font-size: 12px;
+  border-radius: 6px;
+  background: #292e31;
+  color: #c6cdd2;
+  letter-spacing: 0;
+}
+:where(.library) h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  margin: 0;
+  font-weight: 550;
+}
+:where(.library) p,
+:where(.library) .path,
+:where(.library) #loadingPage,
+:where(.library) .blank {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+:where(.library) .path {
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+:where(.library) .path svg {
+  width: 16px;
+  height: 16px;
+}
+:where(.library) a:hover {
+  text-decoration: none;
+}
+:where(.library) a:not(.brand):hover {
+  color: #d6ffaf;
+}
+:where(.library) #crumbs {
+  margin-top: 26px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #a8b1b6;
+}
+:where(.library) #crumbs a {
+  color: #c0c8ce;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:where(.library) #crumbs a:hover {
+  color: var(--lime);
+}
+:where(.library) #crumbs svg {
+  width: 14px;
+  height: 14px;
+  color: #687279;
+}
+:where(.library) #crumbs span {
+  overflow-wrap: anywhere;
+}
+:where(.library) .heading {
+  margin: 30px 0 26px;
+}
+:where(.library) #crumbs:not([hidden]) ~ section .heading {
+  margin-top: 16px;
+}
+:where(.library) #browse > section,
+:where(.library) #game > section {
+  margin-top: 30px;
+}
+:where(.library) #browse > section:first-of-type {
+  margin-top: 0;
+}
+:where(.library) section > h2,
+:where(.library) .titleLine {
+  margin-bottom: 13px;
+}
+:where(.library) .titleLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+:where(.library) .search {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: #aab5bc;
+  background: #191d1f;
+  border: 1px solid #33393d;
+  border-radius: 9px;
+  padding: 0 14px;
+  width: 285px;
+}
+:where(.library) .search:focus-within {
+  border-color: var(--lime);
+}
+:where(.library) .search input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 11px 0;
+  font-size: 14px;
+  outline: none;
+}
+:where(.library) #clubs,
+:where(.library) #folders,
+:where(.library) #roster {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+:where(.library) .club,
+:where(.library) .folderCard,
+:where(.library) .person,
+:where(.library) .recent,
+:where(.library) .videoRow,
+:where(.library) .number {
+  display: flex;
+  justify-content: start;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  white-space: normal;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+:where(.library) .club {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  gap: 16px;
+  padding: 22px 18px;
+  min-height: 116px;
+  background: linear-gradient(108deg, color-mix(in srgb, var(--club) 15%, #16191c), #181c1f 98%);
+  border-color: color-mix(in srgb, var(--club) 25%, #202528);
+}
+:where(.library) .club::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  height: 218px;
+  width: 140px;
+  right: -63px;
+  top: -66px;
+  transform: rotate(26deg);
+  border: 2px solid var(--club);
+  border-radius: 4px;
+  opacity: 0.105;
+  background: radial-gradient(
+      circle at center,
+      transparent 34px,
+      var(--club) 35px 36px,
+      transparent 37px
+    ),
+    linear-gradient(transparent 49.5%, var(--club) 49.5% 50.5%, transparent 50.5%);
+}
+:where(.library) .club0 {
+  --club: #6fbfff;
+}
+:where(.library) .club1 {
+  --club: #b395ff;
+}
+:where(.library) .club2 {
+  --club: #53dabf;
+}
+:where(.library) .club3 {
+  --club: #f9b766;
+}
+:where(.library) .club strong {
+  font-size: 18px;
+  letter-spacing: -0.55px;
+  font-weight: 650;
+}
+:where(.library) .club .openClub {
+  display: block;
+  width: max-content;
+  margin-top: 5px;
+  color: var(--club);
+  font-weight: 500;
+  font-size: 12px;
+}
+:where(.library) .badge {
+  width: 49px;
+  height: 56px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0 0 4px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -1.1px;
+  color: #111920;
+  background: linear-gradient(120deg, #ffffff45, transparent 45%),
+    repeating-linear-gradient(90deg, transparent 0 9px, #0a11230f 9px 17px), var(--club);
+}
+:where(.library) .badge,
+:where(.library) .clubTag i {
+  clip-path: polygon(
+    50% 0,
+    97% 12%,
+    97% 55%,
+    90% 74%,
+    75% 87%,
+    50% 100%,
+    25% 87%,
+    10% 74%,
+    3% 55%,
+    3% 12%
+  );
+}
+:where(.library) .club > svg,
+:where(.library) .folder > svg:last-child,
+:where(.library) .analyseLink svg,
+:where(.library) .person > svg,
+:where(.library) .recent > svg {
+  margin-left: auto;
+  color: #818d93;
+  width: 17px;
+}
+:where(.library) .club > svg {
+  color: var(--club);
+  width: 20px;
+  height: 20px;
+}
+:where(.library) .club:hover {
+  border-color: var(--club);
+  color: white !important;
+}
+:where(.library) .club:hover > svg {
+  transform: translateX(3px);
+}
+:where(.library) .folder,
+:where(.library) .videoRow {
+  padding: 15px 16px;
+  font-size: 14px;
+  gap: 12px;
+}
+:where(.library) .folder > span,
+:where(.library) .fileName,
+:where(.library) .meta strong {
+  overflow-wrap: anywhere;
+}
+:where(.library) .folder > svg:first-child {
+  width: 22px;
+  height: 22px;
+  fill: #b2f66a1a;
+  stroke: #a6d376;
+  stroke-width: 1.6;
+}
+:where(.library) .folderCard:has(.folder:hover),
+:where(.library) .person:hover,
+:where(.library) .recent:hover,
+:where(.library) .videoRow:hover,
+:where(.library) button.number:hover:enabled,
+:where(.library) .number:hover {
+  border-color: #64834b;
+  background: #202620;
+}
+:where(.library) #folders {
+  gap: 10px;
+}
+:where(.library) .folderCard {
+  --inset: 15px;
+  --progress: #a5afb5;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+:where(.library) .folder {
+  flex: 1;
+  justify-content: flex-start;
+  color: var(--text);
+  white-space: normal;
+  padding: 12px var(--inset) 4px;
+  border-radius: 10px;
+}
+:where(.library) .folder:only-child {
+  padding-bottom: 12px;
+}
+:where(.library) .folderProgress {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 3px var(--inset) 10px;
+  border-radius: 8px;
+  color: var(--progress);
+  font-size: 12px;
+  font-weight: 500;
+}
+:where(.library) .folderProgress svg {
+  width: 14px;
+  height: 14px;
+  transform: rotate(90deg);
+}
+:where(.library) .folderProgress span:nth-child(2) {
+  min-width: 66px;
+  text-align: right;
+}
+:where(.library) .folderProgress select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+:where(.library) .folderProgress:focus-within {
+  outline: 2px solid var(--lime);
+}
+:where(.library) .folderProgress:hover {
+  color: white;
+}
+:where(.library) .progressTrack {
+  flex: 1;
+  height: 5px;
+  background: #383e43;
+  margin-right: 7px;
+  border-radius: 5px;
+}
+:where(.library) .progressTrack i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--progress);
+  transition: width 150ms;
+}
+:where(.library) .folderCard[data-progress="started"] .progressTrack i {
+  width: 50%;
+}
+:where(.library) .folderCard[data-progress="finished"] .progressTrack i {
+  width: 100%;
+}
+:where(.library) .folderCard[data-progress="started"],
+:where(.library) .folderTotals span:first-child {
+  --progress: #ffc36b;
+}
+:where(.library) .folderCard[data-progress="finished"],
+:where(.library) .folderTotals span:last-child {
+  --progress: var(--lime);
+}
+:where(.library) .folderTotals {
+  display: flex;
+  gap: 16px;
+  color: #c0c6ca;
+  font-size: 13px;
+}
+:where(.library) .folderTotals span::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--progress);
+}
+:where(.library) .progressError {
+  padding: 0 var(--inset) 10px;
+  font-size: 12px;
+  color: #ffc8b7;
+}
+:where(.library) #videos,
+:where(.library) #recent {
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+:where(.library) .recent,
+:where(.library) .videoRow {
+  border: 0;
+  border-radius: 0;
+}
+:where(.library) .recent + .recent,
+:where(.library) .videoItem + .videoItem {
+  border-top: 1px solid var(--line);
+}
+:where(.library) .recent {
+  padding: 12px 20px 12px 12px;
+  gap: 20px;
+}
+:where(.library) .mini,
+:where(.library) .cover,
+:where(.library) .playerPhoto {
+  display: grid;
+  position: relative;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 7px;
+  background: #101315;
+}
+:where(.library) .mini {
+  width: 136px;
+  aspect-ratio: 16/9;
+  flex: none;
+}
+:where(.library) .mini svg,
+:where(.library) .cover > svg,
+:where(.library) .playerPhoto svg {
+  color: #637177;
+  width: 30px;
+  height: 30px;
+}
+:where(.library) .mini img,
+:where(.library) .playerPhoto img,
+:where(.library) .cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:where(.library) .meta {
+  flex: 1;
+  min-width: 0;
+}
+:where(.library) .meta strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.25px;
+}
+:where(.library) .meta > span,
+:where(.library) .videoOrigin,
+:where(.library) .recentStats,
+:where(.library) .size,
+:where(.library) .ext {
+  color: #a5afb5;
+  font-size: 13px;
+  font-weight: 400;
+}
+:where(.library) .meta > span,
+:where(.library) .meta .videoOrigin {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+:where(.library) .meta > span {
+  display: block;
+}
+:where(.library) .videoOrigin,
+:where(.library) .videoLabel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+:where(.library) .clubTag {
+  --tag: var(--club, #b5c0c7);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 20px;
+  color: var(--tag);
+  background: color-mix(in srgb, var(--tag) 13%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+:where(.library) .clubTag i {
+  width: 10px;
+  height: 12px;
+  flex: none;
+  background: currentColor;
+}
+:where(.library) .recentStats {
+  display: flex;
+  gap: 20px;
+  margin: 0 16px;
+}
+:where(.library) .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #23311f;
+  color: var(--lime);
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 20px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+:where(.library) .pill svg {
+  width: 14px;
+  height: 14px;
+}
+:where(.library) .videoRow > svg {
+  color: #aab5bc;
+}
+:where(.library) .videoLabel {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  margin-right: 12px;
+}
+:where(.library) .videoRow .fileName {
+  font-weight: 500;
+}
+:where(.library) .videoRow b {
+  color: var(--lime);
+  font-size: 13px;
+  width: 80px;
+  text-align: right;
+  font-weight: 600;
+}
+:where(.library) .videoRow .ext {
+  width: 56px;
+}
+:where(.library) .videoRow .size {
+  width: 88px;
+  text-align: right;
+}
+:where(.library) .analyseLink svg {
+  margin: 0;
+}
+:where(.library) .blank,
+:where(.library) #loadingPage,
+:where(.library) #notice {
+  padding: 25px 20px;
+  border: 1px dashed #353b40;
+  border-radius: 10px;
+  grid-column: 1/-1;
+}
+:where(.library) #loadingPage,
+:where(.library) #notice,
+:where(.library) #noFiles {
+  margin-top: 25px;
+}
+:where(.library) #notice {
+  color: #ffc8b7;
+  background: #351f1f;
+  border: 1px solid #6e4340;
+  padding: 15px;
+  overflow-wrap: anywhere;
+}
+:where(.library) .action {
+  background: #24292c;
+  border: 1px solid #383f44;
+  padding: 10px 16px;
+  border-radius: 8px;
+}
+:where(.library) .overview {
+  display: grid;
+  grid-template-columns: 1.17fr 1fr 0.85fr;
+  gap: 16px;
+}
+:where(.library) .cover {
+  min-height: 225px;
+  border-radius: 14px;
+  padding: 0;
+  border: none;
+  isolation: isolate;
+}
+:where(.library) .watchPlay {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  color: white;
+  background: #101415ce;
+  border: 1px solid #ffffff5e;
+  border-radius: 50%;
+  box-shadow: 0 3px 16px #0004;
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+:where(.library) .watchPlay svg {
+  width: 23px;
+  height: 23px;
+}
+:where(.library) .cover:is(:hover, :focus-visible) .watchPlay {
+  color: #17230e;
+  background: var(--lime);
+  border-color: var(--lime);
+}
+:where(.library) .overview:has(.matchViewer) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+:where(.library) .matchViewer {
+  grid-column: 1 / -1;
+  min-width: 0;
+  scroll-margin: 8px;
+}
+.matchViewer #screen {
+  width: 100%;
+  max-height: calc(100dvh - 100px);
+}
+.matchViewer video {
+  cursor: pointer;
+  object-fit: contain;
+}
+.matchViewer .closeMatch {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  background: #101415db;
+  border-color: #ffffff4d;
+  padding: 7px 11px;
+  color: white;
+}
+.matchViewer #speed {
+  margin-left: auto;
+}
+.matchViewer #seek {
+  height: 22px;
+  background-size: 100% 5px;
+  background-repeat: no-repeat;
+  background-position: center;
+  touch-action: pan-y;
+}
+.matchViewer .seekHint {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: white;
+  background: #101415ed;
+  border: 1px solid #ffffff40;
+  border-radius: 5px;
+  pointer-events: none;
+}
+.matchViewer .line {
+  flex-wrap: wrap;
+}
+@media (min-width: 360px) {
+  .matchViewer .length {
+    display: inline;
+  }
+}
+@media (max-width: 375px) {
+  .matchViewer #volume {
+    margin-left: auto;
+  }
+}
+.matchViewer #loading {
+  padding: 40px 24px;
+  text-align: center;
+}
+:where(.library) .cover > svg {
+  width: 64px;
+  height: 64px;
+}
+:where(.library) #length {
+  position: absolute;
+  bottom: 13px;
+  left: 13px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: #0b0c0deb;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+:where(.library) .panel {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  padding: 20px;
+  min-width: 0;
+}
+:where(.library) .panel .titleLine:last-child {
+  margin: auto 0 0;
+}
+:where(.library) .panel h2 {
+  font-size: 18px;
+}
+:where(.library) .progressLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  margin-top: 7px;
+}
+:where(.library) .progressLabel strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+:where(.library) .progressLabel b {
+  color: var(--lime);
+}
+:where(.library) progress {
+  width: 100%;
+  height: 6px;
+  border: none;
+  border-radius: 8px;
+  background: #3c4246;
+  margin: 12px 0 18px;
+  overflow: hidden;
+  accent-color: var(--lime);
+}
+:where(.library) progress::-webkit-progress-bar {
+  background: #3c4246;
+}
+:where(.library) progress::-webkit-progress-value {
+  background: var(--lime);
+  border-radius: 8px;
+}
+:where(.library) .stages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 8px;
+  margin: 0 0 16px;
+}
+:where(.library) .stages span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+:where(.library) .stages .done,
+:where(.library) .stages .active {
+  color: #d4d9dc;
+}
+:where(.library) .stages svg,
+:where(.library) .stages i {
+  color: var(--lime);
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+  flex: none;
+}
+:where(.library) .stages i {
+  border-radius: 50%;
+  border: 1px solid #566069;
+  width: 12px;
+  height: 12px;
+  margin: 2px;
+}
+:where(.library) .stages .active i {
+  border: 2px solid var(--lime);
+  border-top-color: transparent;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+:where(.library) .xi h2 {
+  margin: 0 0 6px;
+}
+:where(.library) .xi h2 svg {
+  color: var(--lime);
+  width: 24px;
+  height: 24px;
+}
+:where(.library) .xi .options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 12px 0;
+}
+:where(.library) .xi label,
+:where(.library) dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: #d7dbde;
+}
+:where(.library) .options input,
+:where(.library) .options select,
+:where(.library) dialog input {
+  padding: 8px 10px;
+  width: 100%;
+  height: 38px;
+  min-width: 0;
+  display: block;
+  color: var(--text);
+  font-size: 14px;
+}
+/* Starting XI keeps its own height; taller neighbours in the row do not stretch it. */
+:where(.library) .xi {
+  align-self: start;
+}
+:where(.library) #findXI {
+  margin-top: 4px;
+  background: #263522;
+  border-color: #4a6a37;
+  color: var(--lime);
+}
+:where(.library) #findXI:hover:enabled {
+  background: #34462e;
+}
+:where(.library) #xiTime {
+  text-align: center;
+  font-size: 12px;
+  margin-top: 7px;
+}
+:where(.library) #roster {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+:where(.library) .rosterActions {
+  flex-wrap: wrap;
+}
+:where(.library) .rosterEntry {
+  position: relative;
+  min-width: 0;
+}
+:where(.library) .rosterEntry .removePlayer {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  transform: translateY(-50%);
+}
+:where(.library) .removedPlayers {
+  color: #bdc8cd;
+}
+:where(.library) .person {
+  height: 100%;
+  padding: 13px 50px 13px 16px;
+  gap: 12px;
+}
+:where(.library) .person > svg {
+  box-sizing: content-box;
+  padding: 4px 8px 4px 0;
+  border-right: 1px solid var(--line);
+}
+:where(.library) .meta b {
+  font-size: 14px;
+  color: var(--lime);
+  margin-right: 8px;
+}
+:where(.library) .playerPhoto {
+  width: 52px;
+  height: 76px;
+  flex: none;
+}
+:where(.library) .playerPhoto img {
+  object-position: center top;
+}
+:where(.library) #detected .titleLine {
+  margin-bottom: 6px;
+}
+:where(.library) .description {
+  margin-bottom: 16px;
+}
+:where(.library) .team {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 13px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 16px;
+}
+:where(.library) .team h3 {
+  min-width: 86px;
+}
+:where(.library) .team h3 svg {
+  width: 22px;
+  height: 22px;
+  fill: var(--kit);
+  stroke: var(--kit);
+}
+:where(.library) .Purple {
+  --kit: #b099fe;
+}
+:where(.library) .Red {
+  --kit: #ff8271;
+}
+:where(.library) .scanTeam,
+:where(.library) .scanTeam span,
+:where(.library) .kitChoices span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+:where(.library) .scanTeam {
+  justify-content: space-between;
+  margin: -7px 0 12px;
+  font-size: 13px;
+}
+:where(.library) .teamPicker .titleLine {
+  margin-bottom: 6px;
+}
+:where(.library) .teamPicker h2 svg {
+  color: var(--lime);
+}
+:where(.library) .kitChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+:where(.library) .kitChoices button {
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 0;
+  font-size: 12px;
+}
+:where(.library) .kitChoices button[aria-pressed="true"] {
+  border-color: var(--lime);
+  color: var(--lime);
+  background: #283622;
+  box-shadow: inset 0 0 0 1px var(--lime);
+}
+:where(.library) .kitChoices span,
+:where(.library) .kitChoices img {
+  height: 52px;
+  border-radius: 5px;
+}
+:where(.library) .kitChoices svg,
+:where(.library) .scanTeam svg {
+  fill: var(--kit, #b2c1cc);
+  stroke: var(--kit, #b2c1cc);
+}
+:where(.library) .kitChoices svg {
+  width: 24px;
+  height: 24px;
+}
+:where(.library) .kitChoices .Both svg:first-child {
+  --kit: #b099fe;
+}
+:where(.library) .kitChoices .Both svg:last-child {
+  --kit: #ff8271;
+  margin-left: -10px;
+}
+:where(.library) #continueTeam {
+  margin-top: auto;
+}
+:where(.library) .numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(65px, 88px));
+  flex: 1;
+  gap: 10px;
+}
+:where(.library) .number {
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+  background: #22262a;
+  position: relative;
+  border: 1px solid #3a4045;
+  border-radius: 8px;
+}
+:where(.library) .number img {
+  width: 100%;
+  aspect-ratio: 1.35;
+  object-fit: cover;
+}
+:where(.library) .number strong {
+  font-size: 13px;
+  padding: 6px;
+  color: var(--text);
+}
+:where(.library) .number.sharedShirt {
+  border-color: var(--kit);
+}
+/* The whole player, head to boots: hair, build and boots tell teammates apart as much as the number. */
+:where(.library) .number .portrait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 0.72;
+  overflow: hidden;
+}
+:where(.library) .number .portrait img {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+}
+:where(.library) .sharedNumber {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 14px;
+  color: #cee8b2;
+}
+:where(.library) .number svg {
+  width: 17px;
+  height: 17px;
+  padding: 2px;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  background: #141719;
+  border-radius: 50%;
+}
+:where(.library) #addDialog {
+  width: min(420px, 94vw);
+}
+:where(.library) #playerForm {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+:where(.library) #playerForm .titleLine,
+:where(.library) #playerForm p {
+  margin: 0;
+}
+:where(.library) #evidence {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+}
+:where(.library) #selectedPhoto {
+  width: 142px;
+  height: 142px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+:where(.library) #formError {
+  color: #ff978a;
+}
+:where(.library) #formError:empty {
+  display: none;
+}
+@media (max-width: 1100px) {
+  :where(.library) #clubs,
+  :where(.library) #folders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :where(.library) .overview {
+    grid-template-columns: 1fr 1fr;
+  }
+  :where(.library) .cover {
+    grid-column: 1/-1;
+    aspect-ratio: 2.8;
+    width: 100%;
+  }
+  :where(.library) #roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :where(.library) .recentStats {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  :where(.library) .teamPicker {
+    grid-row: 1;
+  }
+  :where(.library) .heading {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 22px 0;
+  }
+  :where(.library) .search {
+    width: 100%;
+  }
+  :where(.library) .club {
+    gap: 10px;
+    min-height: 91px;
+    padding: 13px;
+  }
+  :where(.library) .club strong {
+    font-size: 15px;
+  }
+  :where(.library) .club > svg {
+    display: none;
+  }
+  :where(.library) .badge {
+    width: 34px;
+    height: 40px;
+    font-size: 14px;
+  }
+  :where(.library) .overview,
+  :where(.library) .overview:has(.matchViewer),
+  :where(.library) #roster {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :where(.library) .cover {
+    min-height: 0;
+    aspect-ratio: 16/9;
+  }
+  :where(.library) .folderCard {
+    --inset: 10px;
+  }
+  :where(.library) .folder {
+    font-size: 13px;
+    gap: 9px;
+  }
+  :where(.library) .folder > svg:last-child,
+  :where(.library) .videoRow .ext,
+  :where(.library) .recent .pill,
+  :where(.library) .videoRow .size {
+    display: none;
+  }
+  :where(.library) .videoRow {
+    gap: 8px;
+    padding: 13px;
+  }
+  :where(.library) .videoLabel {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-right: 0;
+  }
+  :where(.library) .videoRow b {
+    width: auto;
+  }
+  :where(.library) .mini {
+    width: 82px;
+  }
+  :where(.library) .recent {
+    padding: 12px;
+    gap: 12px;
+  }
+  :where(.library) .meta strong {
+    font-size: 14px;
+  }
+  :where(.library) .meta > span,
+  :where(.library) .videoOrigin {
+    font-size: 12px;
+  }
+  :where(.library) .team {
+    display: block;
+    padding: 14px;
+  }
+  :where(.library) .numbers {
+    margin-top: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+    gap: 8px;
+  }
+  :where(.library) .path {
+    font-size: 12px;
+  }
+  :where(.library) .titleLine {
+    gap: 8px;
+  }
+}
+@media (max-width: 440px) {
+  :where(.library) #folders {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :where(.library) .club {
+    padding: 11px;
+    gap: 8px;
+  }
+  :where(.library) .club strong {
+    font-size: 14px;
+  }
+  :where(.library) .club .openClub {
+    font-size: 11px;
+  }
+  :where(.library) #clubs {
+    gap: 9px;
+  }
+}
+:where(.library) .clubIdentity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+:where(.library) .clubIdentity > div {
+  min-width: 0;
+}
+
+:where(.library) .videoHeading,
+:where(.library) .clipTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+:where(.library) .savedClips {
+  color: var(--lime);
+  margin-left: 8px;
+  font-size: 13px;
+}
+:where(.library) .clipTools svg,
+:where(.library) .videoItem button svg {
+  width: 16px;
+  height: 16px;
+}
+:where(.library) .clipTools button[aria-expanded] svg:last-child,
+:where(.library) .clipTrigger svg:last-child {
+  width: 14px;
+  transform: rotate(90deg);
+}
+:where(.library) .videoItem {
+  display: flex;
+  align-items: center;
+  padding-right: 14px;
+}
+:where(.library) .videoItem:has([aria-expanded="true"]),
+:where(.library) .videoItem:hover {
+  background: #202620;
+}
+:where(.library) .videoRow {
+  flex: 1;
+  position: relative;
+  background: transparent;
+}
+:where(.library) .analyseLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+:where(.library) .videoLabel :is(.addScore, .savedClips) {
+  position: relative;
+  z-index: 1;
+  margin-left: 0;
+}
+@media (min-width: 721px) {
+  :where(.library) .videoLabel:has(.fileName + .videoOrigin) {
+    flex-wrap: nowrap;
+  }
+  :where(.library) .videoLabel .videoOrigin {
+    margin-left: auto;
+  }
+}
+:where(.library) .videoItem button {
+  padding: 6px 10px;
+  gap: 6px;
+  font-size: 13px;
+}
+:where(.library) .videoItem .addScore {
+  margin-right: 8px;
+  color: var(--lime);
+}
+:where(.library) .clipTrigger[aria-expanded="true"] {
+  color: var(--lime);
+  border-color: #789c51;
+}
+:where(.library) .clipMenu {
+  position: fixed;
+  z-index: 15;
+  width: min(270px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid #3a4044;
+  background: #1c2022;
+  border-radius: 12px;
+  box-shadow: 0 12px 36px #0008;
+}
+:where(.library) .clipMenu strong {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  padding: 7px 10px 5px;
+  font-size: 12px;
+  color: #a5afb5;
+  font-weight: 550;
+}
+:where(.library) .clipMenu strong:not(:first-child) {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+:where(.library) .clipMenu :is(button, a) {
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  text-align: left;
+  width: 100%;
+  gap: 10px;
+  padding: 10px;
+  justify-content: flex-start;
+}
+:where(.library) .clipMenu :is(button, a):hover {
+  background: #2d3627;
+  color: var(--lime);
+}
+:where(.library) .clipMenu svg,
+:where(.library) .clipStatus > svg {
+  color: var(--lime);
+}
+:where(.library) .clipMenu small {
+  display: block;
+  padding: 0;
+  background: none;
+  margin-left: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: normal;
+  margin-top: 3px;
+}
+:where(.library) .clipStatus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  margin-bottom: 12px;
+  border: 1px solid #405535;
+  background: #1b2119;
+  padding: 8px 14px;
+  min-height: 44px;
+  border-radius: 10px;
+}
+:where(.library) .clipStatus span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+:where(.library) .clipError {
+  background: #341d18;
+  border-color: #764337;
+}
+:where(.library) .clipError > svg {
+  color: #ff9585;
+}
+@media (max-width: 720px) {
+  :where(.library) .clipTools button {
+    font-size: 12px;
+    padding: 8px;
+    gap: 4px;
+  }
+  :where(.library) .videoItem {
+    padding-right: 9px;
+  }
+  :where(.library) .analyseLink svg,
+  :where(.library) .videoItem .clipTrigger svg:first-child,
+  :where(.library) .videoRow > svg {
+    display: none;
+  }
+  :where(.library) .videoItem .clipTrigger {
+    padding: 6px;
+  }
+}
+
+:where(.library) .gameClips {
+  container-type: inline-size;
+  margin-bottom: 16px;
+}
+:where(.library) .gameClipBar {
+  padding: 12px;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  justify-content: space-between;
+}
+:where(.library) .gameClipBar button {
+  padding: 9px 12px;
+}
+:where(.library) .gameHighlights {
+  gap: 12px;
+}
+:where(.library) .highlightSource,
+:where(.library) .highlightGraphics {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+}
+:where(.library) .highlightGraphics {
+  color: var(--text);
+  cursor: pointer;
+}
+:where(.library) .highlightGraphics input {
+  accent-color: var(--lime);
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+:where(.library) .highlightEditions {
+  display: flex;
+  padding: 3px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+:where(.library) .highlightEditions label {
+  position: relative;
+  flex: auto;
+}
+:where(.library) .highlightEditions input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+:where(.library) .highlightEditions span {
+  display: block;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: #b7bec3;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 550;
+}
+:where(.library) .highlightEditions input:hover:enabled + span {
+  color: var(--text);
+}
+:where(.library) .highlightEditions input:checked + span {
+  background: #2b3923;
+  color: var(--lime);
+}
+:where(.library) .highlightEditions input:focus-visible + span {
+  outline: 2px solid var(--lime);
+}
+:where(.library) .highlightEditions input:disabled + span,
+:where(.library) .highlightGraphics:has(input:disabled) {
+  opacity: 0.55;
+}
+:where(.library) .gameHighlights select {
+  padding: 9px;
+  color: var(--text);
+  font-weight: 550;
+}
+:where(.library) .gameClips > :is(.clipStatus, .savedClips, p) {
+  margin: 10px 0 0;
+}
+:where(.library) .gameClips > p {
+  color: #ffc8b7;
+}
+:where(.library) #scoreEdit {
+  width: min(520px, 94vw);
+}
+:where(.library) #scoreEdit label {
+  display: block;
+  margin-top: 18px;
+  font-weight: 550;
+}
+:where(.library) #scoreEdit select {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  font-weight: 400;
+}
+:where(.library) #scoreEdit .actions {
+  margin-top: 22px;
+}
+@container (max-width: 1280px) {
+  :where(.library) .gameHighlights {
+    order: 1;
+    width: 100%;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+  :where(.library) .gameHighlights .lime {
+    margin-left: auto;
+  }
+}
+@container (max-width: 790px) {
+  :where(.library) .gameClipBar {
+    gap: 8px;
+  }
+  :where(.library) .gameClipBar button {
+    padding: 8px;
+  }
+  :where(.library) .highlightSource {
+    flex: 1;
+  }
+  :where(.library) .highlightSource select {
+    flex: 1;
+    min-width: 0;
+  }
+  :where(.library) .highlightEditions {
+    width: 100%;
+    order: 1;
+  }
+  :where(.library) .gameClipBar .clipTools:not(.gameHighlights) {
+    display: contents;
+  }
+  :where(.library) .gameClipBar button {
+    flex: 1;
+  }
+  :where(.library) .gameHighlights .lime {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  :where(.library) .highlightEditions span {
+    padding-inline: 4px;
+  }
+}

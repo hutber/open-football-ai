@@ -61,12 +61,19 @@ class SingleVideoTests(unittest.TestCase):
         self.assertEqual(result["location"], str(output))
         (clip,) = (output / "Goals").glob("*.mp4")
         self.assertGreater(clip.stat().st_size, 0)
+        before = gf.fingerprint(clip)
+        self.ui.ask.side_effect = ["reuse", dict(events=[["10", True]], extra="")]
+        with patch.object(gf, "write_goal", side_effect=AssertionError("rewrote clip")):
+            self.assertEqual(single.run(self.source, False, self.ui)["counts"], {"Reused": 1})
+        self.assertEqual(gf.fingerprint(clip), before)
+        self.ui.ask.side_effect = None
         # The highlights action must render directly from the chosen recording.
         clip.unlink()
         with patch.object(single, "find_events", side_effect=AssertionError("Lost saved review")):
             self.ui.ask.reset_mock()
+            self.ui.ask.return_value = "reuse"
             result = single.run(self.source, True, self.ui)
-        self.ui.ask.assert_not_called()
+        self.assertEqual(self.ui.ask.call_args.args, ("reuse",))
         self.assertEqual(result["counts"], {"Highlights videos": 1, "Goals in highlights": 1})
         self.assertEqual(result["location"], str(self.root))
         target = self.root / f"{self.source.name} - Highlights.mp4"
@@ -90,7 +97,7 @@ class SingleVideoTests(unittest.TestCase):
         self.assertEqual(info["streams"][0]["codec_name"], "h264")
         self.assertFalse((self.root / "clips/Highlights.mp4").exists())
         original = target.stat()
-        self.ui.ask.side_effect = ["skip"]
+        self.ui.ask.side_effect = ["reuse", "skip"]
         self.assertEqual(single.run(self.source, True, self.ui)["counts"], {"Highlights skipped": 1})
         self.assertEqual(target.stat().st_mtime_ns, original.st_mtime_ns)
 
@@ -105,13 +112,14 @@ class SingleVideoTests(unittest.TestCase):
             "Goal 03,GH010001.MP4,00:01:15,,\n"
             "Goal 04,GH010001.MP4,00:01:40,00:01:27,\n"
         )
+        self.ui.ask.return_value = "reuse"
         with (
             patch.object(gf, "probe", return_value=(30, False)),
             patch("goal_visibility.cut_reason", return_value=None),
             patch.object(single.highlights, "build_in", return_value={"Highlights videos": 1}) as build,
         ):
             single.run(self.source, True, self.ui)
-        self.ui.ask.assert_not_called()
+        self.assertEqual(self.ui.ask.call_args.kwargs["goals"], 1)
         name, angles = build.call_args.args[1][0]
         self.assertEqual(len(build.call_args.args[1]), 2)
         self.assertEqual(build.call_args.args[1][1][0], "Play 01 - Recording 00-00-11.0")
@@ -127,12 +135,68 @@ class SingleVideoTests(unittest.TestCase):
         with patch.object(gf, "probe", return_value=(30, False)):
             self.assertEqual(single.report_times(gf.describe(self.source, allow_proxy=False)), [])
 
+    def test_goals_only_reopens_unconfirmed_times_and_preserves_plays_for_general(self):
+        state = single.batch.saved_review([[self.source]]).with_suffix(".single.json")
+        state.parent.mkdir()
+        state.write_text('[[10, "Possible"], [35, "Possible"]]')
+        self.ui.ask.side_effect = [
+            "reuse",
+            dict(events=[["10", False], ["35", True]], extra=""),
+            "reuse",
+        ]
+        with (
+            patch.object(gf, "probe", return_value=(60, False)),
+            patch.object(single, "find_events", side_effect=AssertionError("Rescan")),
+            patch("goal_visibility.cut_reason", return_value=None) as visible,
+            patch.object(single.highlights, "build_in", return_value={"Highlights videos": 1}) as build,
+        ):
+            single.run(self.source, True, self.ui, edition="goals", score_time=False)
+            visible.assert_called_once()
+            self.assertEqual(build.call_args.kwargs["edition"], "goals")
+            self.assertFalse(build.call_args.kwargs["score_time"])
+            self.assertEqual([v[0].marker for _, v in build.call_args.args[1]], [35])
+            single.run(self.source, True, self.ui, edition="general")
+            self.assertEqual(build.call_args.kwargs["edition"], "general")
+            self.assertTrue(build.call_args.kwargs["score_time"])
+            self.assertEqual([v[0].marker for _, v in build.call_args.args[1]], [10, 35])
+        self.assertEqual(json.loads(state.read_text()), [[10, "Possible"], [35, "Goal"]])
+
+    def test_cancel_rescan_and_edit_saved_times(self):
+        state = single.batch.saved_review([[self.source]]).with_suffix(".single.json")
+        state.parent.mkdir()
+        state.write_text('[[7, "Goal"], [18, "Possible"]]')
+        original = state.read_bytes()
+        part = gf.Part(self.source, self.source, 44)
+        self.ui.ask.side_effect = [None, "scan", None, "review", None]
+        with (
+            patch.object(single, "find_events", return_value=[(28, "Possible")]) as find,
+            patch("goal_visibility.cut_reason", return_value=None),
+        ):
+            for expected in (
+                None,
+                [["00:00:28.0", False]],
+                [["00:00:07.0", True], ["00:00:18.0", False]],
+            ):
+                with self.assertRaises(Cancelled):
+                    single.review(part, True, self.ui, {})
+                self.assertEqual(self.ui.ask.call_args.kwargs.get("events"), expected)
+                self.assertEqual(state.read_bytes(), original)
+            find.assert_called_once()
+        self.assertFalse((self.root / "Clips").exists())
+
     def test_highlights_keep_suggestions_unconfirmed(self):
         part = gf.Part(self.source, self.source, 557.28)
         proposals = [(230.3, "Possible"), (250.0, "Possible")]
-        with patch.object(single, "find_events", return_value=proposals):
-            self.assertEqual(single.review(part, True, self.ui), proposals)
-        self.ui.ask.assert_not_called()
+        self.ui.ask.return_value = None
+        with (
+            patch.object(single, "find_events", return_value=proposals),
+            patch("goal_visibility.cut_reason", return_value=None),
+            self.assertRaises(Cancelled),
+        ):
+            single.review(part, True, self.ui, {})
+        self.assertEqual(
+            self.ui.ask.call_args.kwargs["events"], [["00:03:50.3", False], ["00:04:10.0", False]]
+        )
         self.assertFalse(list(self.root.rglob("*.single.json")))
 
     def test_new_suggestions_ask_which_were_goals_before_render(self):
@@ -157,10 +221,12 @@ class SingleVideoTests(unittest.TestCase):
         self.ui.ask.side_effect = [None, dict(events=[], extra="30"), dict(events=[], extra="10, 23")]
         with patch.object(single, "find_events", return_value=[]):
             with self.assertRaises(Cancelled):
-                single.review(part, True, self.ui)
+                single.review(part, True, self.ui, {})
             with self.assertRaisesRegex(ValueError, "outside"):
-                single.review(part, True, self.ui)
-            self.assertEqual(single.review(part, True, self.ui), [(10, "Goal"), (23, "Goal")])
+                single.review(part, True, self.ui, {})
+            self.assertEqual(
+                single.review(part, True, self.ui, {}), ([(10, "Goal"), (23, "Goal")], False)
+            )
         self.assertEqual(self.ui.ask.call_count, 3)
         self.assertFalse((self.root / "Clips").exists())
 

@@ -1,0 +1,332 @@
+.gameActions {
+  flex-wrap: wrap;
+}
+.statSwitch {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+.statSwitch [aria-pressed="true"] {
+  border-color: #638d47;
+  color: var(--lime);
+  background: #25341e;
+}
+#statDialog .estimateNote {
+  color: #ffd992;
+}
+#processPlayers {
+  padding: 10px 19px;
+}
+#processDialog,
+#statDialog {
+  width: min(92vw, 640px);
+  max-width: 92vw;
+  max-height: 92dvh;
+}
+#statDialog {
+  width: min(94vw, 1040px);
+  max-width: 94vw;
+}
+#processDialog [role="alert"],
+#statDialog [role="alert"],
+.resultBar .error {
+  color: #ffa097;
+}
+#processDialog small,
+.statTotals dt,
+.resultBar,
+.batchSummary,
+.statFields label {
+  color: var(--muted);
+  font-size: 12px;
+}
+#processDialog small {
+  display: block;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  line-height: 1.45;
+  font-weight: 400;
+}
+.pickGrid {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+}
+.pickRow {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 108px 90px;
+  padding: 8px 10px 8px 14px;
+  min-height: 54px;
+}
+.pickRow + .pickRow {
+  border-top: 1px solid var(--line);
+}
+.pickHead {
+  background: #121618;
+}
+.pickHead button {
+  background: none;
+  border: none;
+  gap: 0;
+  flex-direction: column;
+  padding: 0;
+}
+#processDialog .pickHead button:not(:disabled) small,
+.pickName b,
+.resultBar a,
+#statDialog a {
+  color: var(--lime);
+}
+.pickName {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.pickName strong {
+  font-weight: 550;
+  font-size: 14px;
+}
+.pickName .playerPhoto {
+  width: 34px;
+  height: 47px;
+  border-radius: 6px;
+}
+#processDialog .pickRow label {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  min-height: 42px;
+}
+#processDialog input[type="checkbox"],
+#statDialog input[type="checkbox"] {
+  display: block;
+  width: 19px;
+  height: 19px;
+  min-width: 19px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--lime);
+  cursor: pointer;
+}
+#processDialog input:disabled {
+  opacity: 0.55;
+}
+.processOptions {
+  display: grid;
+  gap: 10px;
+  padding: 16px 0;
+  color: #bdc6cc;
+  font-size: 13px;
+}
+.processOptions div,
+#processDialog .autoExport,
+#statDialog .lostCheck {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-direction: row;
+}
+.processOptions strong {
+  color: #f6fafb;
+}
+.processOptions svg {
+  color: var(--lime);
+}
+#processDialog .autoExport {
+  margin-left: 27px;
+  font-size: 13px;
+}
+.batchSummary,
+.resultBar,
+.statCameras,
+.pitchTitle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.batchSummary {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  font-size: 13px;
+}
+.batchSummary b {
+  color: #e1e6e9;
+}
+.playerResult {
+  min-width: 0;
+}
+.playerResult:has(.resultBar) .person {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.resultBar {
+  padding: 5px 13px;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 11px 11px;
+  min-height: 40px;
+  background: #15191b;
+}
+.resultBar span {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.resultBar .flat {
+  font-size: 12px;
+  gap: 1px;
+}
+.resultBar .flat svg {
+  width: 14px;
+  height: 14px;
+}
+.statTotals {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  margin: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--line);
+  gap: 1px;
+}
+.statTotals > div {
+  padding: 9px 13px;
+  background: #121516;
+}
+.statTotals dd {
+  font-size: 19px;
+  font-weight: 600;
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.statTotals > div:last-child dd {
+  color: #ffcb6e;
+}
+.statList,
+.statFields {
+  display: flex;
+  gap: 7px;
+  overflow: auto;
+  padding: 2px 0 10px;
+}
+.statList button {
+  padding: 7px 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.statList .confirmed {
+  color: var(--lime);
+}
+.statList .excluded {
+  color: #ffa296;
+}
+.statList [aria-pressed="true"] {
+  border-color: var(--lime);
+  background: #34432b;
+}
+.statWork {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 24px;
+  padding-top: 5px;
+}
+.statWork > div {
+  min-width: 0;
+}
+.statWork video {
+  position: static;
+  display: block;
+  height: auto;
+  width: 100%;
+  aspect-ratio: 16/9;
+  border-radius: 10px;
+  background: #080b0c;
+}
+.statFields {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 10px;
+}
+.statFields label {
+  min-width: 0;
+}
+.statFields select,
+.statCameras select {
+  padding: 7px;
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+.statCameras {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.statCameras select {
+  width: auto;
+  max-width: 55%;
+}
+.statCameras strong {
+  margin-right: auto;
+}
+.pitchTitle {
+  font-size: 13px;
+  margin: 0 0 6px;
+}
+.eventPitch {
+  width: 100%;
+  padding: 0;
+  cursor: crosshair;
+  overflow: hidden;
+}
+.eventPitch svg {
+  background: repeating-linear-gradient(90deg, #194435 0%, #194435 10%, #1c4939 10%, #1c4939 20%);
+  width: 100%;
+  height: auto;
+  aspect-ratio: 105/68;
+}
+#statDialog .actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  #statDialog,
+  #processDialog {
+    padding: 16px;
+  }
+  .statTotals {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .statTotals > div {
+    padding: 6px 9px;
+  }
+  .statTotals dd {
+    font-size: 16px;
+  }
+  .statWork {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pickRow {
+    grid-template-columns: minmax(0, 1fr) 78px 52px;
+    padding: 6px;
+  }
+  .pickHead button,
+  .pickName strong {
+    font-size: 12px;
+  }
+  .pickName {
+    gap: 6px;
+  }
+  #processDialog small {
+    font-size: 11px;
+  }
+  .statFields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .statFields label:first-child {
+    grid-column: span 2;
+  }
+}

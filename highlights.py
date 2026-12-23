@@ -20,10 +20,11 @@ import camera_views
 import footage
 import goal_finder as gf
 import goal_visibility
+import highlight_edit
 import reel_score
 import scoreline
 from collision import check_destination
-from folders import VIDEO, clips_folder
+from folders import VIDEO, clips_folder, loose_goals
 from folders import highlight_filename as filename
 
 FPS = reel_score.FPS
@@ -38,6 +39,7 @@ class Angle:
     window: tuple[float, float] | None = None
     slow_motion: bool = False
     position: str = ""
+    estimated_marker: bool = False
 
 
 def opening_order(angles):
@@ -70,14 +72,14 @@ def timed_view(angle, replay, style):
     return replace(angle, window=window, marker=marker)
 
 
-def from_markers(directory, rows):
+def from_markers(directory, rows, *, require_all=False, goals_only=False):
     """Use reviewed goals and explicitly included plays in their original match order."""
     groups = {}
     positions = {}
     for row in rows:
         group = row["Group"]
         candidate = group.startswith("Goal candidate ")
-        if not group.startswith("Goal ") or (candidate and row.get("Event") != "Play"):
+        if not group.startswith("Goal ") or (candidate and (goals_only or row.get("Event") != "Play")):
             continue
         if not row["Clip"] or row["Status"] not in ("Exported", "Skipped"):
             continue
@@ -93,7 +95,10 @@ def from_markers(directory, rows):
         name = group.replace("Goal candidate ", "Play ", 1) if candidate else group
         key = (order, name)
         views = groups.setdefault(key, {})
-        if path.is_file():
+        available = path.is_file()
+        if require_all and not available:
+            return []
+        if available:
             # Original reports predate the in-clip time column.
             marker = (
                 gf.elapsed(row["In clip"])
@@ -123,7 +128,7 @@ def from_markers(directory, rows):
     return result
 
 
-def read_groups(directory):
+def read_groups(directory, *, require_all=False, goals_only=False):
     if directory.is_symlink() or any((directory / d).is_symlink() for d in ("Goals", "Goal candidates")):
         raise ValueError(f"Refusing to follow a link to grouped clips: {directory}")
     report = directory / "Goal markers.csv"
@@ -131,7 +136,9 @@ def read_groups(directory):
         raise ValueError(f"Refusing to read a linked report: {report}")
     if report.is_file():
         with report.open(encoding="utf-8-sig", newline="") as stream:
-            return from_markers(directory, csv.DictReader(stream))
+            return from_markers(
+                directory, csv.DictReader(stream), require_all=require_all, goals_only=goals_only
+            )
     # Support manually organised footage without a report. Only use direct camera files.
     goals = directory / "Goals"
     groups = []
@@ -160,6 +167,16 @@ def read_groups(directory):
                     )
             if views:
                 groups.append((group.name, opening_order(views)))
+    if not groups:
+        # Old single-camera exports have a recording clock in the filename but no in-clip marker.
+        for number, (stamp, path) in enumerate(loose_goals(directory), 1):
+            marker = min(9, gf.elapsed(stamp.replace("-", ":")))
+            groups.append(
+                (
+                    f"Goal {number:02d} - Recording {stamp}",
+                    [Angle(path, marker, True, estimated_marker=True)],
+                )
+            )
     return groups
 
 
@@ -393,7 +410,17 @@ def verify(target, chapters):
         raise ValueError("Could not verify the length and chapters of the highlights video")
 
 
-def build(folder, groups, style, ui, conflicts, *, score_time=True, video_status=batch.ignore_status):
+def build(
+    folder,
+    groups,
+    style,
+    ui,
+    conflicts,
+    *,
+    score_time=True,
+    edition="both",
+    video_status=batch.ignore_status,
+):
     """Install only a complete, verified video. Never touch the angle files."""
     return build_in(
         folder,
@@ -403,6 +430,7 @@ def build(folder, groups, style, ui, conflicts, *, score_time=True, video_status
         conflicts,
         clips_folder(folder) / "Goals",
         score_time=score_time,
+        edition=edition,
         video_status=video_status,
     )
 
@@ -422,6 +450,12 @@ def football_groups(groups, style, ui, video_status=batch.ignore_status):
                 short_replay=bool(views) and style != "full",
                 confirmed=not views and not name.startswith("Play "),
             )
+            if reason == goal_visibility.OFF_CAMERA and angle.estimated_marker:
+                # Older stream copies can start a keyframe or two before the requested cut.
+                length, _ = gf.probe(angle.path)
+                if angle.marker + 2 < length:
+                    angle = replace(angle, marker=angle.marker + 2)
+                    reason = goal_visibility.view_reason(angle, confirmed=True)
             if not reason:
                 views.append(angle)
                 video_status(angle.path, "done")
@@ -461,24 +495,30 @@ def build_in(
     source,
     *,
     score_time=True,
+    edition="both",
     video_status=batch.ignore_status,
     single_recording=False,
 ):
     """Use the same checked render for grouped clips and windows in one recording."""
+    if edition == "goals":
+        groups = [(name, views) for name, views in groups if not name.startswith("Play ")]
     if not groups:
         ui.progress("No confirmed goals for highlights")
         return {"Matches without confirmed goals": 1}
     mixed = any(name.startswith("Play ") for name, _ in groups)
     targets = {}
-    editions = ["Extended", "Goals only"] if mixed else [""]
-    for edition in editions:
-        if edition == "Goals only" and not any(n.startswith("Goal ") for n, _ in groups):
+    if edition == "both":
+        editions = ["Extended", "Goals only"] if mixed else [""]
+    else:
+        editions = [{"general": "Extended", "goals": "Goals only"}[edition]]
+    for label in editions:
+        if label == "Goals only" and not any(n.startswith("Goal ") for n, _ in groups):
             continue
-        name = filename(score_time, edition)
+        name = filename(score_time, label)
         target = directory / (f"{source.name} - {name}" if single_recording else name)
         allowed, previous = conflicts.allow(source, target)
         if allowed:
-            targets[edition] = (target, previous)
+            targets[label] = (target, previous)
     if not targets:
         return {"Highlights skipped": 1}
     groups, counts = football_groups(groups, style, ui, video_status)
@@ -528,6 +568,7 @@ def build_in(
         else:
             proposal = scoreline.suggest(finishes, work, None, ui, preview_needed=False)
         shots = []
+        cuts = []
         goals = plays = 0
         for name, angles in groups:
             if name.startswith("Play "):
@@ -542,7 +583,9 @@ def build_in(
             title = match[0] if match else f"Goal {goals:02d}"
             if len(angles) > 1:
                 ui.progress(f"Choosing views for {title}")
-            for replay, angle in enumerate(choose(angles, style)):
+            chosen = choose(angles, style)
+            cuts.append((name, angles, chosen))
+            for replay, angle in enumerate(chosen):
                 part = work / f"shot{len(shots):05}.mkv"
                 video_status(angle.path, "rendering")
                 ui.progress(f"{name} · {angle.path.stem}")
@@ -552,9 +595,9 @@ def build_in(
                 shots.append((title, part, length, change_frame, replay))
                 video_status(angle.path, "done")
         prepared = []
-        for edition, (target, previous) in targets.items():
+        for label, (target, previous) in targets.items():
             ui.progress(f"Joining and checking {target.name}")
-            parts, chapters, timeline = assemble(shots, edition == "Goals only")
+            parts, chapters, timeline = assemble(shots, label == "Goals only")
             tmp = Path(staging) / target.name
             join(work, parts, chapters, tmp)
             prepared.append((tmp, target, previous, timeline))
@@ -569,6 +612,24 @@ def build_in(
                 scoreline.save(state, score)
             except OSError as exc:
                 ui.progress(f"Highlights created. Could not remember the score choices ({exc}).")
+        if isinstance(ui, batch.Desktop):
+            # Touchline opens this edit for fine-tuning. The finished videos never depend on it.
+            try:
+                plan = highlight_edit.create(
+                    directory,
+                    source,
+                    cuts,
+                    style,
+                    {label: target for label, (target, _) in targets.items()},
+                    score,
+                    proposal[0],
+                    score_time=score_time,
+                    single_recording=single_recording,
+                )
+                highlight_edit.store(plan)
+                ui.send("edit", id=plan["id"])
+            except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+                ui.progress(f"Highlights created. The editor is unavailable ({exc}).")
     return {
         **counts,
         "Highlights videos": len(prepared),

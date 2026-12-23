@@ -9,6 +9,9 @@ import numpy as np
 
 from veo_tracker import still
 
+KITS = ("Purple", "Red")
+BOTH = "Both"
+
 # Small binary mask of the Veo watermark in the lower right of the reference recording.
 WATERMARK = np.unpackbits(
     np.frombuffer(
@@ -37,16 +40,23 @@ def is_veo(path, duration):
     )
 
 
-def shirts(im):
+def colour_mask(hsv, kit):
+    if kit == "Purple":
+        return cv2.inRange(hsv, (108, 72, 55), (154, 255, 215))
+    return cv2.inRange(hsv, (0, 120, 115), (11, 255, 255)) | cv2.inRange(
+        hsv, (166, 120, 115), (180, 255, 255)
+    )
+
+
+def shirts(im, team=BOTH):
     h, w = im.shape[:2]
     top = round(h * 0.28)
     crop = im[top : int(h * 0.86)]
     hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
-    purple = cv2.inRange(hsv, (108, 72, 55), (154, 255, 215))
-    red = cv2.inRange(hsv, (0, 120, 115), (11, 255, 255)) | cv2.inRange(
-        hsv, (166, 120, 115), (180, 255, 255)
-    )
-    for k, mask in enumerate([purple, red]):
+    for k, kit in enumerate(KITS):
+        if team != BOTH and kit != team:
+            continue
+        mask = colour_mask(hsv, kit)
         for cnt in cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
             x, y, b, a = cv2.boundingRect(cnt)
             if not 14 <= a <= 130 or not 11 <= b < 160 or not 0.38 < b / a < 2.1:
@@ -86,7 +96,20 @@ def shirts(im):
                 )
 
 
-def build_index(path, target, progress):
+def indexed_team(target):
+    if not target.is_file():
+        return None
+    with np.load(target, allow_pickle=False) as data:
+        # Original indexes always covered both kits.
+        return str(data["team"]) if "team" in data else BOTH
+
+
+def build_index(path, target, progress, team=BOTH):
+    previous = indexed_team(target)
+    if previous in (BOTH, team):
+        return
+    # Append a second team so indexes in saved shirts, removals and views stay valid.
+    missing = next(k for k in KITS if k != previous) if previous else team
     rows, images = [], []
     with av.open(str(path)) as movie:
         video = movie.streams.video[0]
@@ -95,17 +118,19 @@ def build_index(path, target, progress):
         origin = video.start_time or 0
         for n, frame in enumerate(movie.decode(video)):
             t = float((frame.pts - origin) * video.time_base)
-            for row, im in shirts(frame.to_ndarray(format="bgr24")):
+            for row, im in shirts(frame.to_ndarray(format="bgr24"), missing):
                 images.append(im)
                 rows.append((t, *row))
             if n % 24 == 0:
                 progress(t)
+    rows = np.asarray(rows).reshape(-1, 6)
+    images = np.asarray(images, dtype=np.uint8).reshape(-1, 32, 36, 3)
+    if previous:
+        with np.load(target, allow_pickle=False) as data:
+            rows = np.concatenate((data["rows"], rows))
+            images = np.concatenate((data["imgs"], images))
     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as tmp:
-        np.savez(
-            tmp,
-            rows=np.asarray(rows).reshape(-1, 6),
-            imgs=np.asarray(images, dtype=np.uint8).reshape(-1, 32, 36, 3),
-        )
+        np.savez(tmp, rows=rows, imgs=images, team=BOTH if previous else team)
     os.replace(tmp.name, target)
 
 
@@ -114,6 +139,24 @@ def pattern(patches):
     white = patches[:, 5:-5, 5:-5].min(axis=3).astype(np.float32).reshape(len(patches), 22 * 26)
     white -= white.mean(1, keepdims=True)
     return white / np.maximum(1, np.linalg.norm(white, axis=1, keepdims=True))
+
+
+def holes(patch):
+    """Count the enclosed gaps in a print: two in an 8, one in a 6 or 9, none in a 5 or 3."""
+    grey = cv2.resize(patch.min(2), (108, 96), interpolation=cv2.INTER_CUBIC)
+    grey = cv2.GaussianBlur(grey, (0, 0), 1.5)
+    _, white = cv2.threshold(grey, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(white)
+    digits = np.zeros_like(white)
+    for k in range(1, count):
+        x, _, w, h, _ = stats[k]
+        if h >= 30 and 15 < x + w / 2 < 93:
+            digits[labels == k] = 255
+    count, _, stats, _ = cv2.connectedComponentsWithStats(cv2.bitwise_not(digits))
+    return sum(
+        x > 0 and y > 0 and x + w < 108 and y + h < 96 and area >= 25
+        for x, y, w, h, area in stats[1:]
+    )
 
 
 def number_at(image, box):
@@ -133,12 +176,13 @@ def matches(target, number, when, limit=100):
     kit, patch = number
     with np.load(target, allow_pickle=False) as index:
         rows = index["rows"]
-        scores = pattern(index["imgs"]) @ pattern(patch[None])[0]
-    scores[(rows[:, 3] != kit) | (rows[:, 4] < 7)] = -1
+        ids = np.flatnonzero((rows[:, 3] == kit) & (rows[:, 4] >= 7))
+        scores = pattern(index["imgs"][ids]) @ pattern(patch[None])[0]
     found = []
-    for i in np.argsort(-scores):
-        if scores[i] < 0.859 or len(found) >= limit:
+    for rank in np.argsort(-scores):
+        if scores[rank] < 0.859 or len(found) >= limit:
             break
+        i = ids[rank]
         t, x, y = rows[i, :3]
         if abs(t - when) < 4 or any(abs(t - r["t"]) < 8 for r in found):
             continue

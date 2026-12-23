@@ -32,6 +32,8 @@ class DialogTests(unittest.TestCase):
 
 
 def check_dialogs():
+    from unittest.mock import patch
+
     import gi
 
     gi.require_version("Gtk", "3.0")
@@ -82,6 +84,15 @@ def check_dialogs():
     assert score["scorers"] == "H"
     GLib.idle_add(press_escape, Gtk.ResponseType.CANCEL)
     assert desktop.highlights_style(None, dict(recursive=False)) is None
+    for response, choice in [
+        (Gtk.ResponseType.OK, "reuse"),
+        (1, "scan"),
+        (2, "review"),
+        (Gtk.ResponseType.CANCEL, None),
+    ]:
+        GLib.idle_add(press_escape, response)
+        data = dict(mode="grouped", source="/tmp/Match", count=53, goals=6, can_scan=True)
+        assert desktop.PROMPTS["reuse"](None, data) == choice
 
     def close_window():
         next(w for w in Gtk.Window.list_toplevels() if w.get_visible()).close()
@@ -89,6 +100,20 @@ def check_dialogs():
 
     GLib.idle_add(close_window)
     assert desktop.reference(None, dict(names=["Veo.mp4"])) is None
+
+    with patch("desktop.subprocess.Popen") as launch, patch("desktop.threading.Thread"):
+        for mode, path, flags in [
+            ("file-highlights-plain", "/tmp/Veo.mp4", ["file-highlights-plain"]),
+            ("highlights", "/tmp", ["--desktop", "--highlights"]),
+            (
+                "clips-highlights-plain",
+                "/tmp",
+                ["--desktop", "--highlights", "--clips-only", "--no-score-time"],
+            ),
+        ]:
+            app = desktop.App("python", mode, path, "goals")
+            assert launch.call_args.args[0][3:] == [*flags, "--edition", "goals", path]
+            app.window.destroy()
 
 
 if __name__ == "__main__":

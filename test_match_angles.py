@@ -28,6 +28,119 @@ def view(name, offset=0, duration=120):
 
 
 class MatchTests(unittest.TestCase):
+    def test_goals_only_keeps_other_play_times_and_skips_their_camera_cuts(self):
+        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, XDG_STATE_HOME=d):
+            root = Path(d)
+            ref = view(root / "wide.mp4")
+            ref.source.touch()
+            ui = Mock()
+            ui.ask.side_effect = [
+                "best",
+                dict(goals="35", possible="12", kickoffs="1", cameras=[], clips=True),
+            ]
+            args = ma.parser().parse_args([d, "--desktop", "--highlights", "--edition", "goals"])
+            with (
+                patch.object(ma, "cameras", return_value=[ref]),
+                patch.object(ma, "align", return_value=([], [])),
+                patch.object(recordings, "proposals", return_value=[]),
+                patch.object(recordings, "labelled_goals", return_value=[]),
+                patch.object(ma.goal_visibility, "cut_reason", return_value=None) as checked,
+                patch.object(gf, "write_goal", side_effect=lambda cuts, path, _: path.touch() or True),
+                patch.object(highlights, "build", return_value={"Highlights videos": 1}) as build,
+            ):
+                result = ma.run(args, ui)
+                self.assertEqual(result["errors"], [])
+                checked.assert_called_once()
+                self.assertEqual(build.call_args.kwargs["edition"], "goals")
+                self.assertEqual(len(build.call_args.args[1]), 1)
+            with (root / "Clips/Goal markers.csv").open(encoding="utf-8-sig") as stream:
+                self.assertEqual(
+                    [(r["Event"], r["Status"]) for r in csv.DictReader(stream)],
+                    [("Play", "Marker only"), ("Goal", "Exported")],
+                )
+            self.assertFalse((root / "Clips/Goal candidates").exists())
+            ui.ask.side_effect = ["reuse", "reuse"]
+            self.assertTrue(ma.MatchFiles(root, args, root, ui).existing)
+            args.edition = "general"
+            files = ma.MatchFiles(root, args, root, ui)
+            self.assertFalse(files.existing)
+            self.assertEqual(files.saved["events"], [[12, "Possible"], [35, "Goal"]])
+
+    def test_marker_only_report_restores_review_without_local_state(self):
+        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, XDG_STATE_HOME=d):
+            root = Path(d)
+            ref, side = view(root / "wide.mp4"), view(root / "side.mov")
+            for camera in (ref, side):
+                camera.source.touch()
+            ma.manual_timings([ref, side], {"side.mov": "0=5, 80=45"})
+            side.position = "First"
+            ma.export(
+                root,
+                [ref, side],
+                [9],
+                [(20, "Goal"), (36.123, "Possible")],
+                Mock(),
+                ma.Conflicts(self.fail),
+                write_clips=False,
+            )
+            ui = Mock()
+            ui.ask.side_effect = ["all", "reuse", None]
+            args = ma.parser().parse_args([d, "--desktop", "--highlights"])
+            with (
+                patch.object(ma, "cameras", return_value=[ref, side]),
+                patch.object(ma, "align", return_value=([99], [30])),
+                patch.object(gf, "scan_part", side_effect=AssertionError("unnecessary detection")),
+                self.assertRaises(ma.Cancelled),
+            ):
+                ma.run(args, ui)
+            _, offer, review = ui.ask.call_args_list
+            self.assertEqual(offer.args, ("reuse",))
+            self.assertEqual((offer.kwargs["count"], offer.kwargs["goals"]), (2, 1))
+            self.assertEqual(review.kwargs["goals"], "00:00:20.0")
+            self.assertEqual(review.kwargs["possible"], "00:00:36.123")
+            self.assertEqual(review.kwargs["kickoffs"], "00:00:09.0")
+            self.assertEqual(review.kwargs["first_view"], "side.mov")
+            self.assertEqual(review.kwargs["cameras"][0][2], "0=5, 80=45")
+            self.assertFalse(list(root.rglob("*.match.json")))
+            # A replacement camera invalidates the cross-camera report.
+            os.utime(root / "Clips/Goal markers.csv", (1, 1))
+            ui.ask.reset_mock()
+            files = ma.MatchFiles(root, args, root, ui)
+            ui.ask.assert_not_called()
+            self.assertFalse(files.saved)
+
+    def test_scan_again_ignores_all_previous_times_and_preserves_them_on_cancel(self):
+        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, XDG_STATE_HOME=d):
+            root = Path(d)
+            main = view(root / "wide.mp4")
+            main.source.touch()
+            state = batch.saved_review([[main.source]])
+            state.parent.mkdir()
+            state.write_text("timeline,seconds,status\n1,15,Goal\n")
+            state.with_suffix(".single.json").write_text('[[20, "Goal"]]')
+            saved = state.with_suffix(".match.json")
+            saved.write_text('{"reference":"wide.mp4", "events":[[25,"Goal"]], "kickoffs":[5]}')
+            before = saved.read_bytes()
+            args = ma.parser().parse_args([d, "--desktop"])
+            ui = Mock()
+            ui.ask.side_effect = [None, "scan", None]
+            with (
+                patch.object(ma, "cameras", return_value=[main]) as cameras,
+                patch.object(ma, "align", return_value=([8], [78])),
+                patch.object(gf, "scan_part", return_value=[]) as scan,
+            ):
+                with self.assertRaises(ma.Cancelled):
+                    ma.run(args, ui)
+                cameras.assert_not_called()
+                with self.assertRaises(ma.Cancelled):
+                    ma.run(args, ui)
+                scan.assert_called_once()
+            self.assertEqual(ui.ask.call_args.kwargs["goals"], "")
+            self.assertEqual(ui.ask.call_args.kwargs["possible"], "00:01:18.0")
+            self.assertEqual(ui.ask.call_args.kwargs["kickoffs"], "00:00:08.0")
+            self.assertEqual(saved.read_bytes(), before)
+            self.assertFalse((root / "Clips").exists())
+
     def test_default_clock_converts_previous_times_and_preserves_unknown_ones(self):
         with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, XDG_STATE_HOME=d):
             root = Path(d)
@@ -56,9 +169,12 @@ class MatchTests(unittest.TestCase):
             )
             args = ma.parser().parse_args([d, "--desktop"])
             ui = Mock()
-            ui.ask.return_value = dict(
-                kickoffs="5", goals="25", possible="", cameras=[], clips=False, first_view="net.mov"
-            )
+            ui.ask.side_effect = [
+                "reuse",
+                dict(
+                    kickoffs="5", goals="25", possible="", cameras=[], clips=False, first_view="net.mov"
+                ),
+            ]
             with (
                 patch.object(ma, "cameras", return_value=[main, net, silent]),
                 patch.object(ma, "align", return_value=([5], [])),
@@ -143,6 +259,14 @@ class MatchTests(unittest.TestCase):
         self.assertAlmostEqual(spans[0].local(1100), 980, delta=0.1)
         self.assertEqual(spans[-1], following)
         self.assertIsNone(spans[0].local(2810))
+
+    def test_continuous_sections_bridge_half_time_when_the_clock_agrees(self):
+        first, second = sync.Span(299, 2974, 1233, 3908), sync.Span(3440, 6414, 4373.97, 7348)
+        self.assertEqual(sync.continuous_sections([first, second]), [sync.Span(299, 6414, 1233, 7348)])
+        restarted = sync.Span(3440, 6414, 4380, 7354)
+        self.assertEqual(len(sync.continuous_sections([first, restarted])), 2)
+        late = sync.Span(3900, 6414, 4834, 7348)
+        self.assertEqual(len(sync.continuous_sections([first, late])), 2)
 
     def test_suggestions_use_the_return_to_midfield(self):
         gray = np.full((288, 512), 108, dtype=np.uint8)
@@ -274,12 +398,12 @@ class VideoTests(unittest.TestCase):
                     net = next(row for row in csv.DictReader(f) if row["File"] == "net.mp4")
                 self.assertEqual(gf.elapsed(net["File time"]), local)
 
-            # Existing exports must never become inputs. One Skip All covers both matches.
+            # Existing exports must never become inputs. Matching cuts stay in place.
             ui.ask.reset_mock()
-            ui.ask.side_effect = [review("10", 1), "skip-all", review("14", 3)]
+            ui.ask.side_effect = ["reuse", "reuse", review("10", 1), review("14", 3)]
             rerun = ma.run(args, ui)
             self.assertEqual(rerun["folders"], 2)
-            self.assertEqual(rerun["counts"]["Skipped"], 4)
+            self.assertEqual(rerun["counts"]["Reused"], 4)
             self.assertEqual(rerun["exported"], 0)
             prompts = [call.kwargs for call in ui.ask.call_args_list if call.args[0] == "match"]
             self.assertEqual([p["goals"] for p in prompts], ["00:00:10.0", "00:00:14.0"])

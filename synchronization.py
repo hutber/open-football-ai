@@ -194,8 +194,12 @@ def spans(points, duration, window):
     return result
 
 
+# Half-time can leave a camera with nothing to match for ten minutes while it keeps recording.
+BRIDGE = 900
+
+
 def continuous_sections(sections):
-    """Bridge brief quiet spells only when two sustained matches agree on the clock."""
+    """Bridge quiet spells only when two sustained matches agree on the clock."""
     kept = []
     for current in sections:
         if kept:
@@ -213,7 +217,7 @@ def continuous_sections(sections):
             if (
                 established
                 and current.end - current.start > 2 * WINDOW
-                and 0 <= gap <= 360
+                and 0 <= gap <= BRIDGE
                 and abs(error) < 0.4
             ):
                 kept[-1] = Span(previous.start, current.end, previous.first, current.last)

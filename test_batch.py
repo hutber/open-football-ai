@@ -164,6 +164,25 @@ class BatchTests(unittest.TestCase):
             settings.append([(s["time_base"], s["extradata_hash"]) for s in (video, audio)])
         self.assertEqual(len(settings), 2)
         self.assertEqual(settings[0], settings[1])
+        kept, missing = sorted((self.week / "Clips/Goal candidates").glob("*.mp4"))
+        before = gf.fingerprint(kept)
+        missing.unlink()
+        ui = Desktop(["reuse"])
+        with (
+            patch.object(gf, "scan_part", side_effect=AssertionError("unexpected scan")),
+            patch("goal_visibility.cut_reason", return_value=None),
+        ):
+            result = batch.run(self.week, False, ui)
+        self.assertEqual([kind for kind, _ in ui.prompts], ["reuse"])
+        self.assertEqual(result["counts"], {"Reused": 1, "Goal candidates": 1})
+        self.assertEqual(result["exported"], 1)
+        self.assertEqual(gf.fingerprint(kept), before)
+        self.assertAlmostEqual(gf.probe(missing)[0], 1, delta=0.05)
+        suggestions = batch.scan_goals([[source]])
+        self.assertEqual([row["status"] for row in suggestions], ["Possible", "Possible"])
+        self.assertEqual([row["seconds"] for row in suggestions], [0.5, 1.9])
+        source.touch()
+        self.assertFalse(batch.scan_goals([[source]]))
 
     def test_disambiguate_games_and_sanitise(self):
         clips = [self.clip(self.week / "left"), self.clip(self.week / "right")]
@@ -301,24 +320,29 @@ class BatchTests(unittest.TestCase):
             )
             (d / "decisions.csv").write_text("timeline,seconds,status,note\n1,2,Goal,checked\n")
         self.assertEqual(batch.run(self.root, False, Desktop())["exported"], 0)
-        first = Desktop([None])
+        first = Desktop(["reuse", "reuse", None])
         self.assertEqual(batch.run(self.root, True, first)["exported"], 2)
-        self.assertEqual([k for k, _ in first.prompts], ["collect"])
+        self.assertEqual([k for k, _ in first.prompts], ["reuse", "reuse", "collect"])
         previous = self.week / "Clips/Goals/Goal 01 - 00-00-02.0.mp4"
         self.assertTrue(previous.exists())
         unrelated = self.week / "Clips/other.mp4"
         unrelated.write_bytes(b"private")
-        second = Desktop(["skip", "replace", "accept"])
+        # A matching filename alone is insufficient to reuse a clip.
+        for folder in (self.week, self.away):
+            (folder / "Clips/Goals" / previous.name).write_bytes(b"unrelated file")
+        second = Desktop(["reuse", "skip", "reuse", "replace", "accept"])
         result = batch.run(self.root, True, second)
         self.assertFalse(result["errors"])
         self.assertEqual(result["moved"], 1)
         self.assertEqual(second.prompts[-1][1]["count"], 1)
-        self.assertTrue(previous.exists())
+        self.assertEqual(previous.read_bytes(), b"unrelated file")
         self.assertEqual(unrelated.read_bytes(), b"private")
-        third = Desktop(["replace-all", "accept", "skip-all"])
+        third = Desktop(["reuse", "replace-all", "reuse", "accept", "skip-all"])
         result = batch.run(self.root, True, third)
         self.assertEqual(result["moved"], 1)
-        self.assertEqual([p.get("stage") for _, p in third.prompts], ["export", None, "collection"])
+        self.assertEqual(
+            [p.get("stage") for _, p in third.prompts], [None, "export", None, None, "collection"]
+        )
         self.assertTrue((self.away / "Clips/Goals/Goal 01 - 00-00-02.0.mp4").exists())
         self.assertTrue(all((d / "test.mp4").is_file() for d in [self.away, self.week]))
 

@@ -4,3 +4,4 @@ opencv-python-headless>=4.13,<5
 av>=17.1,<19
 onnxruntime>=1.18,<2
 Pillow>=9.2
+psycopg[binary]>=3.2,<4

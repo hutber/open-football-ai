@@ -297,6 +297,7 @@ class SlowMotionTests(unittest.TestCase):
         (goal,) = (output / "Goals").glob("*.mp4")
         self.assertEqual(gf.describe(goal, False).fps, 50)
         self.assertAlmostEqual(gf.probe(goal)[0], 5, places=2)
+        ui.ask.return_value = "reuse"
         single_video.run(source, True, ui, score_time=False)
         video = self.root / f"{source.name} - {highlights.filename(False)}"
         self.assertAlmostEqual(gf.probe(video)[0], 5, places=2)

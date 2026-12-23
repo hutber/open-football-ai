@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import subprocess
 import tempfile
@@ -165,12 +164,12 @@ def clip_window(camera, span, local, tracks, *, trim=None):
     return [(camera.part, start, duration)], local - start
 
 
-def proposals(folder, groups, angles, progress, video_status=batch.ignore_status):
+def proposals(groups, angles, progress, video_status, labels, singles):
     """Keep imported decisions on the file where the event happened."""
     by_path = {p: c for c in angles for p in [c.source, *c.copies]}
     events = []
     reviewed = set()
-    for row in batch.decisions(folder, groups):
+    for row in labels:
         group = groups[int(row["timeline"]) - 1]
         reviewed.update(by_path[p].source for p in group)
         if row["status"] not in ("Goal", "Possible"):
@@ -194,9 +193,8 @@ def proposals(folder, groups, angles, progress, video_status=batch.ignore_status
             video_status(camera.source, "done", "Using imported review")
             continue
         video_status(camera.source, "checking")
-        state = batch.saved_review([[camera.source]]).with_suffix(".single.json")
-        if state.is_file():
-            events.extend((camera.source.name, t, status) for t, status in json.loads(state.read_text()))
+        if camera.source in singles:
+            events.extend((camera.source.name, t, status) for t, status in singles[camera.source])
             video_status(camera.source, "done", "Using saved goal times")
             continue
         video_status(camera.source, "scanning")

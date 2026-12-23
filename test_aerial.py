@@ -135,7 +135,11 @@ class AerialTests(unittest.TestCase):
         self.assertEqual(len(list((self.root / "Clips/Goal candidates").glob("*.mp4"))), 1)
         self.assertFalse((self.root / "Clips/Goals").exists())
         (self.root / "decisions.csv").write_text("timeline,seconds,status\n1,4,Goal\n")
+        ui.ask.side_effect = ["scan", "skip", "reuse"]
         with patch.object(aerial, "scan", side_effect=AssertionError("uncached")):
+            fresh = batch.run(self.root, False, ui)
+            self.assertEqual(fresh["counts"], {"Skipped": 1})
+            self.assertFalse((self.root / "Clips/Goals").exists())
             again = batch.run(self.root, False, ui)
         self.assertFalse(again["errors"])
         self.assertEqual(again["counts"], {"Goals": 1})

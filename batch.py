@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
 from threading import Lock
@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 import goal_finder as gf
 import goal_visibility
+import saved_moments
 from closeups import FaceSamples, intervals
 from collection import Export, collect, safe
 from collision import Cancelled, Conflicts, output_dir
@@ -114,6 +115,16 @@ def saved_review(groups):
     return state / "nemo-football-goals" / f"{key}.csv"
 
 
+def single_reviews(groups):
+    reviews = {}
+    for group in groups:
+        for source in group:
+            path = saved_review([[source]]).with_suffix(".single.json")
+            if path.is_file():
+                reviews[source] = saved_moments.single_times(path)
+    return reviews
+
+
 def import_review(folder, report):
     """Import an existing single-camera review without adding files to the video share."""
     groups = gf.discover(folder, folder / "Goal Review", recursive=False)
@@ -207,8 +218,74 @@ def encoding_groups(tracks, events):
     return encode
 
 
+def scan_timelines(state, groups, labels):
+    data = saved_moments.load(state, {})
+    if data.get("labels") != gf.digest(labels):
+        return []
+    try:
+        timelines = [[Moment(**row) for row in track] for track in data["timelines"]]
+        if len(timelines) != len(groups) or any(
+            e.category not in NAMES or not 0 <= e.time < float("inf")
+            for track in timelines
+            for e in track
+        ):
+            return []
+        return timelines
+    except (KeyError, TypeError, ValueError):
+        return []
+
+
+def scan_goals(groups):
+    """Use just the goal suggestions from Run here when starting a goal review."""
+    state = saved_review(groups).with_suffix(".moments.json")
+    return [
+        dict(timeline=i, seconds=e.time, status="Goal" if e.category == "Goals" else "Possible")
+        for i, events in enumerate(scan_timelines(state, groups, []), 1)
+        for e in events
+        if e.category in ("Goals", "Goal candidates")
+    ]
+
+
+def previous_scan(folder, groups, labels, state, ui):
+    """Keep action, reaction and face cut lengths on the original chapter timelines."""
+    timelines = scan_timelines(state, groups, labels)
+    if timelines:
+        statuses = [
+            "Goal" if e.category == "Goals" else e.category for track in timelines for e in track
+        ]
+        if statuses:
+            if saved_moments.offer(ui, folder, statuses, "batch") == "reuse":
+                return timelines, {}
+            return None, {}
+    if labels:
+        statuses = [r["status"] for r in labels if r["status"] in ("Goal", "Possible")]
+        if saved_moments.offer(ui, folder, statuses, "markers") == "reuse":
+            return [
+                moments([], [], [r for r in labels if int(r["timeline"]) == i])
+                for i in range(1, len(groups) + 1)
+            ], {}
+        return None, {}
+    sources = [p for group in groups for p in group]
+    rows = saved_moments.report_rows(folder, sources)
+    times = single_reviews(groups)
+    for source in sources:
+        if source not in times:
+            times[source] = saved_moments.file_times(rows, source)
+    statuses = [status for events in times.values() for _, status in events]
+    if saved_moments.offer(ui, folder, statuses, "markers") == "reuse":
+        return None, times
+    return None, {}
+
+
 def process_folder(folder, groups, args, ui, conflicts, exports, errors, counts, no_view):
     labels = decisions(folder, groups)
+    state = saved_review(groups).with_suffix(".moments.json")
+    timelines, local = previous_scan(folder, groups, labels, state, ui)
+    reuse = timelines is not None or bool(local)
+    if not reuse and any(r["status"] in ("Goal", "Possible") for r in labels):
+        # Scan again must not reinsert the very same times from an imported review.
+        labels = []
+    scanned = []
     base = clips_folder(folder)
     numbers = Counter()
     for timeline, group in enumerate(groups, 1):
@@ -218,10 +295,15 @@ def process_folder(folder, groups, args, ui, conflicts, exports, errors, counts,
             faces = []
             offset = 0
             for source in group:
-                scan_status(ui, source, "scanning")
-                ui.progress(f"Scanning {folder.name} / {source.name}")
+                scan_status(ui, source, "checking" if reuse else "scanning")
+                action = "Using saved times" if reuse else "Scanning"
+                ui.progress(f"{action} · {folder.name} / {source.name}")
                 part = gf.describe(source)
                 part.start = offset
+                tracks.append(part)
+                offset += part.duration
+                if reuse:
+                    continue
                 samples = FaceSamples(gf.FPS)
                 position = scan_position(part, partial(scan_status, ui))
                 hits = gf.scan_part(part, args, samples, progress=position)
@@ -229,14 +311,25 @@ def process_folder(folder, groups, args, ui, conflicts, exports, errors, counts,
                     no_view.append(str(source))
                 peaks.extend(dict(h, time=part.start + h["time"]) for h in hits)
                 faces.extend(part.start + t for t in samples.hits)
-                tracks.append(part)
-                offset += part.duration
                 if len(group) > 1:
                     scan_status(ui, source, "scanned")
             rows = [r for r in labels if int(r["timeline"]) == timeline]
             if any(not 0 <= float(r["seconds"]) < offset for r in rows):
                 raise ValueError("Review times are outside this recording")
-            found = moments(peaks, faces, rows or None)
+            if timelines is not None:
+                found = timelines[timeline - 1]
+            elif local:
+                found = [
+                    Moment("Goals" if status == "Goal" else "Goal candidates", part.start + time)
+                    for part in tracks
+                    for time, status in local[part.source]
+                    if time < part.duration
+                ]
+            else:
+                found = moments(peaks, faces, rows or None)
+                scanned.append([asdict(event) for event in found])
+            if any(not 0 <= event.time < offset for event in found):
+                raise ValueError("Invalid saved moment for this recording")
         except FAILURES as exc:
             reason = scan_error(exc)
             errors.append(f"{source}: {reason}")
@@ -277,6 +370,9 @@ def process_folder(folder, groups, args, ui, conflicts, exports, errors, counts,
                 if not (directory / name).exists():
                     directory = output_dir(directory, kind)
                 target = directory / name
+                if reuse and gf.matches_goal(cuts, target):
+                    counts["Reused"] += 1
+                    continue
                 ui.progress(f"Exporting {folder.name} / {name}")
                 allow_copy = (kind, source_part.source) not in encode
                 if gf.write_goal(cuts, target, conflicts, allow_copy=allow_copy):
@@ -296,6 +392,8 @@ def process_folder(folder, groups, args, ui, conflicts, exports, errors, counts,
                 scan_status(ui, path, "skipped", detail=rejected[path])
             else:
                 scan_status(ui, path, "done")
+    if len(scanned) == len(groups):
+        saved_moments.save_json(state, dict(labels=gf.digest(labels), timelines=scanned))
 
 
 def scan_options():

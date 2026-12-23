@@ -779,12 +779,26 @@ def single_clip(cut, tmp, comment, allow_copy):
     )
 
 
+def goal_comment(cuts):
+    key = digest([(fingerprint(p.source), round(ss, 5), round(d, 5)) for p, ss, d in cuts])
+    return f"Goal Finder {key}"
+
+
+def matches_goal(cuts, target):
+    """Only reuse a complete clip made from these exact source files and cut points."""
+    if target.is_symlink() or not target.is_file():
+        return False
+    try:
+        return check_goal(target, goal_comment(cuts), sum(d for _, _, d in cuts))
+    except (OSError, KeyError, ValueError, sp.CalledProcessError):
+        return False
+
+
 def write_goal(cuts, target, conflicts=None, *, allow_copy=True):
     """Stage and verify a new clip before honouring a replacement decision."""
     folder = target.parent
     length = sum(duration for _, _, duration in cuts)
-    key = digest([(fingerprint(p.source), round(ss, 5), round(d, 5)) for p, ss, d in cuts])
-    comment = f"Goal Finder {key}"
+    comment = goal_comment(cuts)
     previous = None
     if conflicts is not None:
         allowed, previous = conflicts.allow(cuts[0][0].source, target)

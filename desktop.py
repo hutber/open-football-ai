@@ -128,10 +128,52 @@ def match_controls(dialog, area, data):
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
 
 
+def reuse_times(parent, data):
+    dialog = Gtk.Dialog(title="Reuse saved moments?", transient_for=parent, modal=True)
+    area = layout(dialog)
+    n, goals, mode = data["count"], data["goals"], data["mode"]
+    if mode in ("batch", "markers"):
+        summary = f"{n} saved clip time{'s' if n != 1 else ''}"
+    else:
+        summary = f"{n} saved moment{'s' if n != 1 else ''} · {goals} confirmed goal{'s' if goals != 1 else ''}"
+    area.add(text(summary, bold=True))
+    area.add(text(data["source"]))
+    explanation = {
+        "grouped": "Use the existing camera clips and render just the highlights with your chosen settings.",
+        "highlights": "Use these times to make highlights with your chosen settings.",
+        "clips": "Check the saved times before exporting. Matching clips will be kept.",
+        "batch": "Export the saved moments without another scan. Matching clips will be kept.",
+        "markers": "Export just the saved goals and plays. Scan again to look for action, reactions and close-ups too.",
+    }
+    area.add(text(explanation[mode]))
+    dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+    if data["can_scan"]:
+        dialog.add_button("Scan again", 1)
+        if mode in ("grouped", "highlights"):
+            dialog.add_button("Review times…", 2)
+    button = dialog.add_button("Reuse saved times", Gtk.ResponseType.OK)
+    button.get_style_context().add_class("suggested-action")
+    dialog.set_default_response(Gtk.ResponseType.OK)
+    dialog.show_all()
+    result = dialog.run()
+    dialog.destroy()
+    return {1: "scan", 2: "review", Gtk.ResponseType.OK: "reuse"}.get(result)
+
+
+def highlight_summary(data):
+    if data.get("edition") == "goals":
+        return (
+            "Only confirmed goals and their replays will appear. Other play times stay saved for later."
+        )
+    if data.get("edition") == "general":
+        return "General highlights include confirmed goals and the other plays you keep."
+    return "General highlights include all retained plays. The goals-only edit includes confirmed goals and their replays."
+
+
 def highlights_style(parent, data):
     dialog = Gtk.Dialog(title="Create football highlights", transient_for=parent, modal=True)
     area = layout(dialog)
-    area.add(text("How should each goal play?", bold=True))
+    area.add(text("How should each moment play?", bold=True))
     choice = Gtk.ComboBoxText()
     for key, label in [
         ("best", "Main play + up to two selected replays"),
@@ -141,16 +183,12 @@ def highlights_style(parent, data):
         choice.append(key, label)
     choice.set_active(0)
     area.add(choice)
-    area.add(
-        text(
-            "Extended highlights include all retained plays. The goals-only edit includes confirmed goals and their replays."
-        )
-    )
+    area.add(text(highlight_summary(data)))
     area.add(
         text(
             "Finished videos are saved beside Clips in each match folder."
             if data["recursive"]
-            else "Finished videos are saved beside the Clips folder. Identical edits are saved once."
+            else "Finished videos are saved beside the Clips folder."
         )
     )
     dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
@@ -215,8 +253,7 @@ def recordings(parent, data):
     area.add(header)
     area.add(
         text(
-            "Tick only goals. Unticked moments stay in the extended highlights. "
-            "Remove a moment to exclude it from both videos."
+            "Tick only goals. " + highlight_summary(data)
             if data["highlights"]
             else "Times are local to each recording. Tick confirmed goals and remove false alarms. "
             "Unchecked moments go to Goal candidates."
@@ -395,7 +432,7 @@ def match(parent, data):
         )
     area.add(
         text(
-            "Enter times from the reference recording. Goals appear in both edits. Other plays appear only in extended highlights."
+            "Enter times from the reference recording. " + highlight_summary(data)
             if data["highlights"]
             else "Check the times against the reference recording. Separate times with commas. Move verified times from Possible to Goals and remove false alarms."
         )
@@ -450,6 +487,7 @@ def match(parent, data):
                 linked=0,
                 events=events,
                 highlights=data["highlights"],
+                edition=data.get("edition"),
                 trims={path.name: data["trim"]},
             ),
         )
@@ -463,7 +501,7 @@ def match(parent, data):
     grid.attach(review, 2, 1, 1, 2)
     area.add(
         text(
-            "Each event gets a folder with one clip per available view. Choose Save timings only to write the reports without video."
+            "Each included moment gets a folder with one clip per available view. Choose Save timings only to write the reports without video."
         )
     )
     model = Gtk.ListStore(str, str, str)
@@ -551,12 +589,13 @@ def single(parent, data):
         events.append([time, selected])
     if len(events):
         if reel:
-            area.add(text("Tick only goals. Unticked moments stay in the extended highlights."))
+            area.add(text("Tick only goals. " + highlight_summary(data)))
         table = Gtk.TreeView(model=events)
         toggle = Gtk.CellRendererToggle()
 
         def change(_, index):
             events[index][1] = not events[index][1]
+            validate()
 
         toggle.connect("toggled", change)
         table.append_column(Gtk.TreeViewColumn("Goal", toggle, active=1))
@@ -607,6 +646,8 @@ def single(parent, data):
     def validate(*_):
         message = ""
         times = [v.strip() for v in extra.get_text().split(",") if v.strip()]
+        if data.get("edition") == "goals" and not times and not any(row[1] for row in events):
+            message = "Tick a goal or add a confirmed time to continue."
         times.extend(row[0] for row in events)
         try:
             for value in times:
@@ -632,6 +673,7 @@ def single(parent, data):
 
 
 PROMPTS = {
+    "reuse": reuse_times,
     "scoreline": review_score,
     "single": single,
     "style": highlights_style,
@@ -644,9 +686,10 @@ PROMPTS = {
 
 
 class App:
-    def __init__(self, python, mode, root):
+    def __init__(self, python, mode, root, edition="both"):
+        self.edition = edition
         selected_mode = mode
-        mode = mode.removesuffix("-plain")
+        mode = mode.removesuffix("-plain").removeprefix("clips-")
         self.finished = False
         self.stopping = False
         self.single_file = mode in ("file-goals", "file-highlights", "file-score")
@@ -709,8 +752,12 @@ class App:
         command = [python, "-u", str(Path(__file__).with_name(file)), action]
         if mode in ("highlights", "highlights-tree"):
             command.append("--highlights")
+            if selected_mode.startswith("clips-"):
+                command.append("--clips-only")
             if selected_mode.endswith("-plain"):
                 command.append("--no-score-time")
+        if edition != "both":
+            command.extend(["--edition", edition])
         self.proc = subprocess.Popen(
             [*command, root],
             cwd=Path(root).parent if self.single_file else root,
@@ -775,6 +822,16 @@ class App:
         kind = data["kind"]
         if self.finished:
             return
+        if os.environ.get("TOUCHLINE_EVENTS") == "1":
+            # Report progress to the browser. All review decisions stay in the native dialogs.
+            try:
+                if kind in ("progress", "edit", "done", "cancelled", "failure"):
+                    print(json.dumps(data), flush=True)
+                elif kind in PROMPTS:
+                    print(json.dumps(dict(kind="review")), flush=True)
+            except BrokenPipeError:
+                # A Touchline restart must not interrupt a desktop export.
+                os.environ.pop("TOUCHLINE_EVENTS", None)
         if kind == "scan_queue":
             self.videos.enqueue(data["root"], data["paths"])
         elif kind == "scan_status":
@@ -784,8 +841,11 @@ class App:
             self.location.set_text(data["path"])
         elif kind == "progress":
             self.status.set_text(data["message"])
+        elif kind == "edit":
+            pass  # Touchline opens its highlights editor. Nothing to show here.
         elif kind in PROMPTS:
             if not self.stopping:
+                data["edition"] = self.edition
                 response = PROMPTS[kind](self.window, data)
                 try:
                     self.proc.stdin.write(json.dumps(response) + "\n")

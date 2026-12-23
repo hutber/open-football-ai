@@ -144,47 +144,135 @@ class VeoTest(unittest.TestCase):
     def test_custom_cuts_can_move_and_overlap_without_losing_footage(self):
         edits = {12: [18, 22.5], 15: [2.5, 10], 16: [4, 6]}
         self.assertEqual(windows([12, 15, 16, 24], 30, edits), [[2.5, 10], [18, 27]])
-        self.assertEqual(cut_for(45, 90, [15, 75]), [15, 75])
+        self.assertEqual(cut_for(150, 300, [30, 270]), [30, 270])
         for cut in (
             [1],
             [3, 2],
             [25, 25.05],
-            [15, 76],
-            [14.9, 17],
+            [30, 271],
+            [29.9, 40],
             [20, float("nan")],
             [False, 18],
             ["16", 19],
         ):
             with self.subTest(cut=cut), self.assertRaises(ValueError):
-                cut_for(45, 90, cut)
+                cut_for(150, 300, cut)
         for cut in ([-1, 2], [10, 21]):
             with self.assertRaises(ValueError):
                 cut_for(10, 20, cut)
+
+    @staticmethod
+    def sample_match(tmp):
+        source = Path(tmp) / "match.mp4"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=s=160x90:r=10:d=20",
+                "-c:v",
+                "libx264",
+                "-g",
+                "10",
+                "-an",
+                str(source),
+            ],
+            check=True,
+        )
+        return source
+
+    def test_remove_and_restore_shirts(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict("os.environ", XDG_CACHE_HOME=tmp, XDG_STATE_HOME=tmp),
+            patch("veo_shirts.is_veo", return_value=True),
+        ):
+            source = self.sample_match(tmp)
+            session = Session(source)
+            session.prepare()
+            session.request("new", dict(key=session.key, id=None, name="18"))
+            person = session.active
+            del person["removed_shirts"]  # Existing players predate shirt removal.
+            body = dict(key=session.key, id=person["id"])
+            first, second = [dict(t=t, x=12, y=14, index=i) for i, t in enumerate([5, 15])]
+            person["matches"] = [first, second]
+            person["checked"] = [5]
+            session.request("mark", dict(**body, t=5))
+            session.request("trim", dict(**body, t=5, cut=[3, 7]))
+            for shirt in (first, second, second):
+                session.request("remove-shirt", dict(**body, **shirt))
+            with self.assertRaises(ValueError):
+                session.request("remove-shirt", dict(**body, index=1, t=5))
+            session = Session(source)
+            saved = session.snapshot()["active"]
+            self.assertEqual(saved["matches"], [])
+            self.assertEqual(saved["removed_shirts"], [first, second])
+            self.assertEqual(saved["checked"], [5])
+            self.assertEqual(saved["events"][0]["cut"], [3, 7])
+            self.assertEqual(saved["events"][0]["status"], "keep")
+            with patch("veo_session.track", return_value=[]) as track:
+                session.scan(session.active)
+                track.assert_not_called()
+                session.request("restore-shirt", dict(**body, **second))
+                session.scan(session.active)
+                track.assert_called_once()
+                self.assertEqual(track.call_args.args[1], second["t"])
+            session.request("new", dict(**body, name="16"))
+            session.active["matches"] = [first]
+            self.assertEqual(session.snapshot()["active"]["matches"], [first])
+            with self.assertRaises(ValueError):
+                session.request("restore-shirt", dict(**body, **first))
+            session.request("select", dict(key=session.key, id=session.active["id"], player=body["id"]))
+            session.request("restore-shirt", dict(**body, **first))
+            self.assertEqual(session.snapshot()["active"]["matches"], [first, second])
+
+    def test_delete_touch_survives_rescan_and_allows_manual_mark(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict("os.environ", XDG_CACHE_HOME=tmp, XDG_STATE_HOME=tmp),
+            patch("veo_shirts.is_veo", return_value=True),
+        ):
+            source = self.sample_match(tmp)
+            session = Session(source)
+            session.prepare()
+            session.request("new", dict(key=session.key, id=None, name="18"))
+            del session.active["deleted_touches"]  # Records from before touch deletion.
+            body = dict(key=session.key, id=session.active["id"])
+            rows = [dict(t=t, ball=[33, 65, 8, 0.9, 0.08]) for t in (5, 6.5)]
+            self.assertEqual(add_run(session.active, dict(t=5), rows, True), 2)
+            session.request("trim", dict(**body, t=5, cut=[2, 8]))
+            for status in ("keep", "skip", "keep"):
+                session.request("review", dict(**body, t=5, status=status))
+                self.assertEqual(session.active["events"][0]["cut"], [2, 8])
+            session.request("delete-touch", dict(**body, t=5))
+            session.request("restore-touch", dict(**body, t=5))
+            restored = session.active["events"][0]
+            self.assertEqual((restored["t"], restored["cut"], restored["status"]), (5, [2, 8], "keep"))
+            self.assertNotIn(5, session.active["deleted_touches"])
+            with self.assertRaises(ValueError):
+                session.request("restore-touch", dict(**body, t=5))
+            session.request("delete-touch", dict(**body, t=5))
+            session = Session(source)
+            self.assertEqual([e["t"] for e in session.active["events"]], [6.5])
+            with self.assertRaisesRegex(ValueError, "Unknown touch"):
+                session.request("delete-touch", dict(**body, t=5))
+            rows[0]["t"] = 5.05
+            self.assertEqual(add_run(session.active, dict(t=5), rows, True), 0)
+            self.assertEqual(add_run(player("16"), dict(t=5), rows, True), 2)
+            session.request("mark", dict(**body, t=5))
+            marked = session.active["events"][0]
+            self.assertEqual((marked["t"], marked["status"]), (5, "keep"))
+            self.assertNotIn("cut", marked)
 
     def test_local_review_export_and_reopen(self):
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch.dict("os.environ", XDG_CACHE_HOME=tmp, XDG_STATE_HOME=tmp),
         ):
-            source = Path(tmp) / "match.mp4"
-            subprocess.run(
-                [
-                    "ffmpeg",
-                    "-v",
-                    "error",
-                    "-f",
-                    "lavfi",
-                    "-i",
-                    "testsrc2=s=160x90:r=10:d=20",
-                    "-c:v",
-                    "libx264",
-                    "-g",
-                    "10",
-                    "-an",
-                    str(source),
-                ],
-                check=True,
-            )
+            source = self.sample_match(tmp)
             with self.assertRaisesRegex(ValueError, "watermark"):
                 Session(source)
             with patch("veo_shirts.is_veo", return_value=True):

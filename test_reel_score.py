@@ -83,6 +83,61 @@ class ReelScoreTests(unittest.TestCase):
         self.assertFalse(timeline[0].scored)
         self.ui.ask.assert_not_called()
 
+    def test_requested_edit_renders_only_its_chapters_and_keeps_the_other_file(self):
+        source = self.root / "wide.mp4"
+        self.video(source)
+        groups = [
+            ("Play 01", [highlights.Angle(source, 0.6, True)]),
+            ("Goal 01", [highlights.Angle(source, 1.2, True)]),
+        ]
+        goals = self.root / highlights.filename(False, "Goals only")
+        general = self.root / highlights.filename(False, "Extended")
+        conflicts = Conflicts(self.fail)
+        with (
+            patch("goal_visibility.view_reason", return_value=None) as check,
+            patch(
+                "scoreline.suggest",
+                return_value=(
+                    dict(
+                        scorers="H",
+                        start=[0, 0],
+                        colours=rs.scoreline.DEFAULT_COLOURS,
+                        reasons=["Home"],
+                        origin="default",
+                    ),
+                    None,
+                ),
+            ),
+        ):
+
+            def render(edition, events):
+                return highlights.build_in(
+                    self.root,
+                    events,
+                    "full",
+                    self.ui,
+                    conflicts,
+                    source,
+                    score_time=False,
+                    edition=edition,
+                )
+
+            self.assertEqual(render("goals", groups[:1]), {"Matches without confirmed goals": 1})
+            check.assert_not_called()
+            self.assertEqual(render("goals", groups)["Highlights videos"], 1)
+            check.assert_called_once()
+            self.assertFalse(general.exists())
+            original = goals.stat().st_mtime_ns
+            self.assertEqual(render("general", groups)["Other plays"], 1)
+            self.assertEqual(goals.stat().st_mtime_ns, original)
+        for path, titles in ((goals, ["Goal 01"]), (general, ["Play 01", "Goal 01"])):
+            frames, chapters, _ = rs.probe(path)
+            self.assertEqual([c["tags"]["title"] for c in chapters], titles)
+            _, data = rs.existing(rs.companion(path))
+            events, _ = rs.read(data, path, frames)
+            self.assertEqual([e.name for e in events], titles)
+        self.assertFalse(self.plain.exists())
+
     def video(self, source):
         subprocess.run(
             [

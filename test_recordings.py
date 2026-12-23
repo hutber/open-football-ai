@@ -69,7 +69,7 @@ class RecordingTests(unittest.TestCase):
         state.write_text(
             json.dumps({"recordings": [["main.mp4", 25, "Goal"], ["main.mp4", 55, "Goal"]]})
         )
-        self.ui.ask.side_effect = ["best", None, "best", None]
+        self.ui.ask.side_effect = ["best", "reuse", None, "best", "reuse", None]
         with (
             patch.object(ma, "cameras", return_value=[camera]),
             patch.object(
@@ -148,6 +148,7 @@ class RecordingTests(unittest.TestCase):
         state.write_text(json.dumps([[10, "Goal"]]))
         self.ui.ask.side_effect = [
             "best",
+            "reuse",
             dict(events=[["short.mov", "19", True]], clips=True),
             None,
         ]
@@ -157,7 +158,7 @@ class RecordingTests(unittest.TestCase):
             self.assertRaises(ma.Cancelled),
         ):
             ma.run(self.args("--highlights"), self.ui)
-        _, first, second = self.ui.ask.call_args_list
+        _, _, first, second = self.ui.ask.call_args_list
         self.assertEqual(first.kwargs["events"], [["short.mov", "00:00:10.0", True]])
         self.assertIn("outside short.mov", second.kwargs["error"])
 
@@ -241,14 +242,16 @@ class RecordingTests(unittest.TestCase):
         state = batch.saved_review([[camera.source]]).with_suffix(".match.json")
         state.parent.mkdir()
         state.write_text(json.dumps(dict(reference="partial.mov", events=[[15, "Goal"]])))
-        self.ui.ask.side_effect = [dict(recordings=True), None]
+        self.ui.ask.side_effect = ["reuse", dict(recordings=True), None]
         with (
             patch.object(ma, "cameras", return_value=[camera]),
             patch.object(gf, "scan_part", return_value=[]),
             self.assertRaises(ma.Cancelled),
         ):
             ma.run(ma.parser().parse_args([str(self.root), "--desktop"]), self.ui)
-        self.assertEqual([c.args[0] for c in self.ui.ask.call_args_list], ["match", "recordings"])
+        self.assertEqual(
+            [c.args[0] for c in self.ui.ask.call_args_list], ["reuse", "match", "recordings"]
+        )
         self.assertEqual(self.ui.ask.call_args.kwargs["events"], [["partial.mov", "00:00:15.0", True]])
         self.assertEqual(json.loads(state.read_text())["reference"], "partial.mov")
 
@@ -328,7 +331,7 @@ class RecordingTests(unittest.TestCase):
             ],
         )
         self.assertAlmostEqual(gf.probe(self.root / "Highlights - Goals only.mp4")[0], 30, delta=0.15)
-        self.ui.ask.side_effect = [None]
+        self.ui.ask.side_effect = ["reuse", None]
         with (
             patch.object(gf, "scan_part", side_effect=AssertionError("Rescanned")),
             self.assertRaises(ma.Cancelled),

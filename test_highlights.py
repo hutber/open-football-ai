@@ -74,6 +74,52 @@ class HighlightsTests(unittest.TestCase):
         p.touch()
         return p
 
+    def test_week_shortcut_reads_exported_goals_without_discovering_recordings(self):
+        clips = self.root / "clips"
+        clips.mkdir()
+        (self.root / "Original.MOV").touch()
+        args = ma.parser().parse_args(["--desktop", "--highlights", "--clips-only", str(self.root)])
+        with patch.object(gf, "discover", side_effect=AssertionError("scanned original")):
+            with self.assertRaisesRegex(ValueError, "No saved goal clips"):
+                ma.MatchFiles(self.root, args, self.root, Mock())
+            for name in (
+                "1 01-01-03 - Goal.mp4",
+                "2 00-31-42 - Goal.mp4",
+                "3 00-35-21 - Goal candidate.mp4",
+                "Goal 04 - 00-45-00_merged.mp4",
+                "Highlights.mp4",
+            ):
+                (clips / name).touch()
+            (clips / "4 00-39-01 - Goal.mp4").symlink_to(self.root / "Original.MOV")
+            files = ma.MatchFiles(self.root, args, self.root, Mock())
+        self.assertEqual(
+            [name for name, _ in files.existing],
+            ["Goal 01 - Recording 00-31-42", "Goal 02 - Recording 01-01-03"],
+        )
+        self.assertEqual(len(files.states), 2)
+        (clips / "Goals").mkdir()
+        (clips / "Goals" / "Goal 01 - 00-00-04.5.mp4").touch()
+        self.assertEqual(h.read_groups(clips)[0][1][0].marker, 4.5)
+        (clips / "Goal markers.csv").write_text("Group,Clip\n")
+        self.assertEqual(h.read_groups(clips), [])
+
+    def test_only_estimated_markers_retry_an_off_camera_check(self):
+        source = self.root / "camera.mp4"
+        groups = [("Goal 01", [h.Angle(source, 9, True, estimated_marker=True)])]
+        with (
+            patch.object(gf, "probe", return_value=(19, True)),
+            patch("goal_visibility.view_reason", side_effect=[h.goal_visibility.OFF_CAMERA, None]),
+        ):
+            kept, _ = h.football_groups(groups, "full", Mock())
+        self.assertEqual(kept[0][1][0].marker, 11)
+        with patch("goal_visibility.view_reason", return_value="No football") as check:
+            self.assertFalse(h.football_groups(groups, "full", Mock())[0])
+            check.assert_called_once()
+        with patch("goal_visibility.view_reason", return_value=h.goal_visibility.OFF_CAMERA) as check:
+            marked = [("Goal 01", [h.Angle(source, 9, True)])]
+            self.assertFalse(h.football_groups(marked, "full", Mock())[0])
+            check.assert_called_once()
+
     def test_report_orders_groups_ignores_candidates_and_reexports(self):
         main = self.angle("Goal 03")
         net = self.angle("Goal 03", "net.mp4")
@@ -268,6 +314,31 @@ class HighlightsTests(unittest.TestCase):
             result = ma.run(args, ui)
             self.assertEqual(result["counts"]["Highlights skipped"], 1)
             self.assertEqual(result["location"], str(self.root))
+
+        # Switch graphics without rematching the cameras or regenerating either angle.
+        ui.ask.side_effect = ["best", "reuse"]
+        args = ma.parser().parse_args(["--desktop", "--highlights", "--no-score-time", str(self.root)])
+        with (
+            patch.object(ma, "cameras", side_effect=AssertionError("rescan")),
+            patch.object(ma.gf, "write_goal", side_effect=AssertionError("re-exported camera")),
+        ):
+            result = ma.run(args, ui)
+        self.assertEqual(result["exported"], 1)
+        self.assertTrue((self.root / h.filename(False)).is_file())
+        self.assertTrue(target.is_file())
+        prompt = ui.ask.call_args
+        self.assertEqual(prompt.args, ("reuse",))
+        self.assertEqual(
+            (prompt.kwargs["mode"], prompt.kwargs["count"], prompt.kwargs["goals"]), ("grouped", 1, 1)
+        )
+        # A lost angle must reopen the original marker, not silently drop the replay.
+        next((self.clips / "Goals").glob("*/*.mp4")).unlink()
+        ui.ask.side_effect = ["reuse"]
+        files = ma.MatchFiles(self.root, args, self.root, ui)
+        self.assertFalse(files.existing)
+        self.assertEqual(files.saved["events"], [(1, "Goal")])
+        self.assertEqual(files.saved["anchors"], {"net.mov": "1=1"})
+        self.assertEqual(set(files.states), {wide, net})
 
     def test_menu_install_twice_then_uninstall(self):
         env = dict(os.environ, XDG_CONFIG_HOME=str(self.root), XDG_DATA_HOME=str(self.root / "data"))
